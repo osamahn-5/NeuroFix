@@ -243,7 +243,7 @@ public sealed class PlanExecutor
         return string.Empty;
     }
 
-    private Task AppendAsync(
+    private Task<long> AppendAsync(
         string planId,
         string brickId,
         string argsJson,

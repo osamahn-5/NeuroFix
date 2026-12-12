@@ -45,7 +45,10 @@ public static class BeforeAfter
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(t);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
-        ArgumentOutOfRangeException.ThrowIfNegative(gap, nameof(gap));
+        if (gap < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(gap), gap, "Gap must not be negative.");
+        }
 
         var values = new List<double>(count);
         for (var i = 0; i < count; i++)
