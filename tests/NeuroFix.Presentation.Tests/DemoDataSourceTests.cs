@@ -89,6 +89,6 @@ public class DemoDataSourceTests
 
         var ar = ResourceParityTests.Load("ar-SA");
         var en = ResourceParityTests.Load("en-US");
-        Assert.Empty(keys.Where(k => !ar.ContainsKey(k) || !en.ContainsKey(k)));
+        Assert.All(keys, k => Assert.True(ar.ContainsKey(k) && en.ContainsKey(k), "مفتاح ناقص: " + k));
     }
 }
