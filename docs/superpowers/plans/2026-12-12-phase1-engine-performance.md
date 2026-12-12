@@ -36,7 +36,7 @@
 | 3 محرك الترجيح ومؤشر الصحة | Sonnet | `src/NeuroFix.Core/Diagnosis/**`, `tests/NeuroFix.Core.Tests/Diagnosis/**` | — |
 | 4 فاحصات الأداء والتخزين | Sonnet | `src/NeuroFix.Sections.Performance/Scanners/**`, `.../Rules/performance.rules.json`, `tests/NeuroFix.Sections.Performance.Tests/Scanners/**` | — |
 | 5 لبنات إصلاح الأداء | Opus | `src/NeuroFix.Sections.Performance/Fixes/**`, `tests/NeuroFix.Sections.Performance.Tests/Fixes/**` | — |
-| 6 الواجهة | Sonnet | `src/NeuroFix.App/**`, `src/NeuroFix.Presentation/**`, `tests/NeuroFix.Presentation.Tests/**` | **موافقة صاحب المشروع على التصميم** + 2،3 |
+| 6 الواجهة | Sonnet | انظر Task 6 | التصميم المعتمد (لا يعتمد على 2،3 — مصدر تجريبي) |
 | 7 التجميع والمراجعة الأمنية | Opus | ربط كل شيء + مراجعة | الكل |
 
 - المهام 1–5 **بالتوازي**. Task 4 تنشئ مشروع `NeuroFix.Sections.Performance` وملف csproj الاختبار؛ Task 5 تضيف مجلدها فقط داخله (إن لم يكن المشروع موجوداً بعد في فرعها، تنشئه بنفس الشكل حرفياً — انظر أدناه — ويحل المنسّق التعارض).
@@ -164,9 +164,42 @@ public static class HealthCalculator { public static HealthScore Compute(IReadOn
 - [ ] اختبارات (مجلد مؤقت حقيقي على CI ويندوز): `Deletes_only_old_files_inside_root`, `Never_follows_junction_outside_root` (أنشئ junction عبر `Directory.CreateSymbolicLink` أو تخطَّ الاختبار بـ `Skip` موثّق إن لم تتوفر الصلاحية)، `Locked_file_skipped_silently`, `Root_folder_never_deleted`, `Disable_startup_then_rollback_restores_exact_bytes` (على مفتاح HKCU تجريبي `Software\NeuroFixTests\...` عبر حقن جذر المفتاح)، `Unknown_startup_item_fails_without_change`, `Power_plan_rollback_restores_previous` (عبر واجهة مُحقنة لا تمس النظام).
 - [ ] تنفيذ، فرع `task/p1-5-fixes`، CI أخضر.
 
-### Task 6: الواجهة (Sonnet — بعد موافقة صاحب المشروع على التصميم)
+### Task 6: الواجهة حسب التصميم المعتمد (Sonnet)
 
-الصفحات حسب التصميم المعتمد: الرئيسية (مؤشر الصحة، العدادات، «السبب المرجح الآن»، «ماذا تغيّر مؤخراً» كـ«قريباً»)، الأداء والتخزين (4 بطاقات قياس، تحليل سبب البطء، المشاكل بمستوياتها)، حوار خطة الإصلاح (الخطوات، المستوى، تنبيه UAC، «تجربة جافة»)، النتيجة قبل/بعد (مع «بانتظار القياس»)، السجل (جدول + تصفية + تراجع). منطق العرض في `NeuroFix.Presentation` (ViewModels قابلة للاختبار بدون WinUI). التفاصيل تُكتب بعد الموافقة.
+**الملكية:** `src/NeuroFix.Presentation/**`, `tests/NeuroFix.Presentation.Tests/**`, `src/NeuroFix.App/Pages/**`, `src/NeuroFix.App/Styles/**`, `src/NeuroFix.App/Strings/**`، وتعديلات صغيرة في `MainWindow.xaml(.cs)` و`App.xaml`. **ممنوع لمس** `src/NeuroFix.App/DevScreenshots.cs` و`.github/workflows/ci.yml` (يملكها وكيل اللقطات)، ويجب أن يبقى وضع `--screenshots` يعمل.
+
+**مبدأ:** الواجهة لا تعرف المحرك. تقرأ نماذج عرض من `IAppDataSource`؛ في هذه المهمة مصدر تجريبي `DemoDataSource` بقيم التصميم نفسها، وTask 7 يستبدله بالمحرك الحقيقي.
+
+**Interfaces — Produces (`NeuroFix.Presentation`, net10.0، بدون WinUI):**
+```csharp
+public enum Tone { Good, Warning, Danger, Neutral }
+public enum LevelTone { Safe, Medium, Sensitive }
+public sealed record HealthModel(int Score, string BandKey, Tone Tone, int Issues, int Critical, int SafeFixes, DateTimeOffset LastScan);
+public sealed record CauseModel(string Title, double Confidence, string ImpactKey, Tone ImpactTone, LevelTone Level, string ActionText, string? IfFixedText);
+public sealed record ChangeModel(string WhenText, string Text);
+public sealed record MetricModel(string TitleKey, string ValueText, double Percent, Tone Tone, string Caption);
+public sealed record IssueModel(LevelTone Level, string Text, string ActionKey);
+public sealed record PlanStepModel(int Index, string Title, string Detail, LevelTone Level, bool RequiresAdmin);
+public sealed record PlanModel(string Title, string Subtitle, LevelTone Level, IReadOnlyList<PlanStepModel> Steps, bool NeedsUac);
+public sealed record ResultMetricModel(string TitleKey, string BeforeText, string? AfterText, bool Pending, string Caption);
+public sealed record ResultStepModel(string Text, bool Reversible);
+public sealed record LogRowModel(DateTimeOffset At, string Action, string Reason, string OutcomeKey, Tone OutcomeTone, bool CanUndo);
+public sealed record HomeModel(HealthModel Health, CauseModel? TopCause, string? TopCauseSectionKey, IReadOnlyList<ChangeModel> Changes);
+public sealed record PerformanceModel(IReadOnlyList<MetricModel> Metrics, IReadOnlyList<CauseModel> Causes, IReadOnlyList<IssueModel> Issues, int SafeFixCount);
+public sealed record ResultModel(string Title, string Subtitle, IReadOnlyList<ResultMetricModel> Metrics, IReadOnlyList<ResultStepModel> Steps);
+public interface IAppDataSource {
+    Task<HomeModel> GetHomeAsync(CancellationToken ct);
+    Task<PerformanceModel> GetPerformanceAsync(CancellationToken ct);
+    Task<PlanModel> GetProposedPlanAsync(CancellationToken ct);
+    Task<ResultModel> ExecuteProposedPlanAsync(bool dryRun, CancellationToken ct);
+    Task<IReadOnlyList<LogRowModel>> GetLogAsync(string filterKey /* all|ok|rolled_back|rejected */, CancellationToken ct); }
+public sealed class DemoDataSource : IAppDataSource { } // قيم التصميم حرفياً
+public static class Format { public static string Percent(double fraction); public static string Size(long bytes); public static string Relative(DateTimeOffset at, DateTimeOffset now); } // InvariantCulture، أرقام لاتينية، نصوص عربية: «منذ 3 دقائق»، «قبل يومين»
+```
+**الشاشات:** الرئيسية، الأداء والتخزين، حوار خطة الإصلاح (`ContentDialog` أو صفحة)، النتيجة قبل/بعد، السجل — مطابقة للتصميم المعتمد (الألوان: خلفية `#0E1116`، سطح `#161B22`، حدود `#232B38`، أزرق `#4C9EFF`، أخضر `#3DD68C`، كهرماني `#F5B84B`، أحمر `#FF6B6B`؛ زوايا 16 للبطاقات و10 للأزرار؛ أهداف لمس ≥ 44). الألوان والأنماط في `Styles/Theme.xaml` كموارد. باقي الأقسام تبقى «فحص أساسي — التحليل المتقدم قريباً». كل النصوص في resw (عربي + إنجليزي).
+
+- [ ] اختبارات: `Format_percent_and_size_invariant`, `Relative_time_arabic_phrases` (3 دقائق، ساعة، أمس، قبل يومين، قبل أسبوع)، `Demo_source_matches_design_values` (82، 5 مشاكل، 1 حرجة، ثقة 0.78)، `Log_filter_keys_filter_rows`، وتبقى اختبارات تطابق الموارد ناجحة.
+- [ ] تنفيذ، فرع `task/p1-6-ui`، CI أخضر.
 
 ### Task 7: التجميع + مراجعة أمنية مستقلة (Opus)
 ربط: فحص ← قواعد ← أسباب ← خطة ← (`PlanExecutor` للخطوات العادية، `NeuroFix.Elevated` لخطوات المدير في دفعة واحدة) ← قياس ← سجل. ثم مراجعة أمنية مستقلة لـ Task 1 و5 و7 قبل الدمج النهائي.
