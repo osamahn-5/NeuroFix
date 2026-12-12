@@ -102,6 +102,11 @@ public class FixParameterValidatorTests
     [InlineData("cr\rhere")]
     [InlineData("nul\0here")]
     [InlineData("esc\u001bhere")]
+    [InlineData("del\u007fhere")]
+    [InlineData("line\u2028sep")]
+    [InlineData("para\u2029sep")]
+    [InlineData("rtl\u202eoverride")]
+    [InlineData("zero\u200bwidth")]
     public void Injection_characters_rejected_without_pattern(string value)
     {
         var result = FixParameterValidator.Validate(StringSpec, Args(("name", value)));
@@ -243,6 +248,20 @@ public class FixParameterValidatorTests
     {
         FixParameterSpec[] specs = [new("word", ParamType.String, Pattern: "([a-z")];
         AssertRejected(FixParameterValidator.Validate(specs, Args(("word", "abc"))), "param.pattern");
+    }
+
+    [Fact]
+    public void Unbalanced_pattern_cannot_escape_full_match()
+    {
+        // بعد التغليف يصبح "\A(?:a)|(.*)\z" الذي يقبل أي شيء؛ يجب رفض النمط نفسه.
+        FixParameterSpec[] specs = [new("word", ParamType.String, Pattern: "a)|(.*")];
+        AssertRejected(FixParameterValidator.Validate(specs, Args(("word", "anything"))), "param.pattern");
+    }
+
+    [Fact]
+    public void Arabic_text_is_accepted()
+    {
+        AssertAccepted(FixParameterValidator.Validate(StringSpec, Args(("name", "طابعة المكتب"))));
     }
 
     [Fact]

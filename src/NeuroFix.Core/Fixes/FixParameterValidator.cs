@@ -172,7 +172,7 @@ public static class FixParameterValidator
 
         foreach (var c in value)
         {
-            if (char.IsControl(c))
+            if (char.IsControl(c) || IsInvisibleOrLineBreak(c))
             {
                 return true;
             }
@@ -180,6 +180,13 @@ public static class FixParameterValidator
 
         return false;
     }
+
+    // تشديد إضافي: أحرف التنسيق غير المرئية (مثل U+202E لعكس اتجاه النص) وفواصل الأسطر U+2028/U+2029
+    // ليست «أحرف تحكم» في .NET لكنها تُستخدم لإخفاء محتوى القيمة أو كسر الأسطر في السجلات.
+    private static bool IsInvisibleOrLineBreak(char c) =>
+        char.GetUnicodeCategory(c) is UnicodeCategory.Format
+            or UnicodeCategory.LineSeparator
+            or UnicodeCategory.ParagraphSeparator;
 
     private static bool IsAllowed(IReadOnlyList<string> allowedValues, string value)
     {
@@ -199,9 +206,7 @@ public static class FixParameterValidator
     {
         try
         {
-            var regex = RegexCache.GetOrAdd(
-                pattern,
-                static p => new Regex(@"\A(?:" + p + @")\z", RegexOptions.CultureInvariant, RegexTimeout));
+            var regex = RegexCache.GetOrAdd(pattern, static p => BuildFullMatchRegex(p));
             return regex.IsMatch(value);
         }
         catch (RegexMatchTimeoutException)
@@ -212,5 +217,13 @@ public static class FixParameterValidator
         {
             return false;
         }
+    }
+
+    private static Regex BuildFullMatchRegex(string pattern)
+    {
+        // يُحلَّل النمط وحده أولاً: نمط غير متوازن الأقواس مثل "a)|(.*" سيصبح بعد التغليف
+        // "\A(?:a)|(.*)\z" فيقبل أي قيمة. التحليل المنفرد يرميه كـ ArgumentException فيُرفض.
+        _ = new Regex(pattern, RegexOptions.CultureInvariant, RegexTimeout);
+        return new Regex(@"\A(?:" + pattern + @")\z", RegexOptions.CultureInvariant, RegexTimeout);
     }
 }

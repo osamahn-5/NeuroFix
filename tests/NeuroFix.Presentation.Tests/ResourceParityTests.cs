@@ -12,8 +12,9 @@ public class ResourceParityTests
             dir = dir.Parent;
         }
 
-        Assert.NotNull(dir);
-        return dir.FullName;
+        // لا نعتمد على تعليقات nullability في Assert.NotNull؛ فشل صريح إن لم نجد جذر المستودع.
+        return dir?.FullName
+            ?? throw new InvalidOperationException("لم يُعثر على NeuroFix.slnx فوق مجلد الاختبار.");
     }
 
     private static Dictionary<string, string> Load(string language)

@@ -18,3 +18,5 @@ dotnet_sort_system_directives_first = true
 # أسماء الاختبارات تستخدم الشرطة السفلية للوضوح
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+# xUnit يشترط أن تكون أصناف الاختبار public، ومشروع الاختبار تنفيذي (Exe) فيقترح CA1515 جعلها internal
+dotnet_diagnostic.CA1515.severity = none

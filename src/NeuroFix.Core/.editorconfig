@@ -1,4 +1,4 @@
 # إعدادات خاصة بمشروع NeuroFix.Core (ترث من .editorconfig الجذري)
-[*.cs]
+[Contracts/Enums.cs]
 # أسماء ParamType (String, Int, Bool, Enum) محددة حرفياً في عقد الخطة
 dotnet_diagnostic.CA1720.severity = none

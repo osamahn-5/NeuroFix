@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/NeuroFix.App/NeuroFix.App.csproj" />
+    <Project Path="src/NeuroFix.App/NeuroFix.App.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/NeuroFix.Core/NeuroFix.Core.csproj" />
     <Project Path="src/NeuroFix.Presentation/NeuroFix.Presentation.csproj" />
   </Folder>

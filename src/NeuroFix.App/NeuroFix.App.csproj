@@ -5,8 +5,8 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <AssemblyName>NeuroFix.App</AssemblyName>
     <RootNamespace>NeuroFix.Shell</RootNamespace>
-    <!-- AnyCPU مسموح كي ينجح dotnet build NeuroFix.slnx؛ الناتج x64 دائماً بسبب RuntimeIdentifier -->
-    <Platforms>AnyCPU;x64</Platforms>
+    <!-- x64 فقط؛ NeuroFix.slnx يربط منصة الحل (Any CPU) بـ x64 لهذا المشروع عبر <Platform Project="x64" /> -->
+    <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
@@ -16,6 +16,8 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <DefaultLanguage>ar-SA</DefaultLanguage>
+    <!-- وعي DPI لكل شاشة (وإلا تظهر الواجهة ضبابية) كما في قالب WinUI الرسمي -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- كود الواجهة (code-behind) لا يستفيد من هذه القواعد -->
     <NoWarn>$(NoWarn);CA1515;CA1822;CA1707;CA1724</NoWarn>
   </PropertyGroup>

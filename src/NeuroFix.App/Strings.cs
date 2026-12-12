@@ -1,6 +1,7 @@
-using Microsoft.Windows.ApplicationModel.Resources;
 using Microsoft.UI.Xaml;
-using Windows.Globalization;
+using Microsoft.Windows.ApplicationModel.Resources;
+// نستخدم نسخة Windows App SDK (تعمل في التطبيق غير المحزَّم) لا Windows.Globalization
+using AppLanguages = Microsoft.Windows.Globalization.ApplicationLanguages;
 
 namespace NeuroFix.Shell;
 
@@ -16,10 +17,10 @@ internal static class Strings
     {
         get
         {
-            var first = Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride;
+            var first = AppLanguages.PrimaryLanguageOverride;
             if (string.IsNullOrEmpty(first))
             {
-                var languages = ApplicationLanguages.Languages;
+                var languages = AppLanguages.Languages;
                 first = languages.Count > 0 ? languages[0] : "ar-SA";
             }
 
