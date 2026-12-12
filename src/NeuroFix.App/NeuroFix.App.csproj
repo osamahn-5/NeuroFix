@@ -18,6 +18,8 @@
     <DefaultLanguage>ar-SA</DefaultLanguage>
     <!-- وعي DPI لكل شاشة (وإلا تظهر الواجهة ضبابية) كما في قالب WinUI الرسمي -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- المساعد NeuroFix.Elevated يُبنى ذاتي الاحتواء عبر AdditionalProperties أدناه؛ فحص NETSDK1150 لا يرى ذلك -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
     <!-- كود الواجهة (code-behind) لا يستفيد من هذه القواعد -->
     <NoWarn>$(NoWarn);CA1515;CA1822;CA1707;CA1724</NoWarn>
   </PropertyGroup>

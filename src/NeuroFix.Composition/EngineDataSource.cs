@@ -700,7 +700,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
 
     // ---------- أدوات ----------
 
-    private static IReadOnlyDictionary<string, string> ParseArgs(string? json)
+    private static Dictionary<string, string> ParseArgs(string? json)
     {
         if (string.IsNullOrEmpty(json) || json.Length > MaxArgsJsonLength)
         {
