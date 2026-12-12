@@ -31,6 +31,11 @@ public sealed partial class MainWindow : Window
         RootNav.SelectedItem = RootNav.MenuItems[0];
     }
 
+    internal NavigationView NavigationRoot => RootNav;
+
+    internal Frame PageFrame => ContentFrame;
+
+    /// <summary>ينتقل إلى عنصر من <see cref="NavigationCatalog"/> (مع تحديده في القائمة الجانبية).</summary>
     /// <summary>ينتقل إلى عنصر من <see cref="NavigationCatalog"/> (مع تحديده في القائمة الجانبية).</summary>
     public void NavigateTo(NavTarget target, string? sectionKey)
     {
