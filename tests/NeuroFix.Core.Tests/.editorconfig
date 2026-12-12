@@ -1,0 +1,4 @@
+# إعدادات خاصة بمشروع الاختبار فقط (ترث من .editorconfig الجذري)
+[*.cs]
+# أسماء الاختبارات بالشرطة السفلية مقصودة لتُقرأ كجمل (مثل Empty_plan_rejected)
+dotnet_diagnostic.CA1707.severity = none
