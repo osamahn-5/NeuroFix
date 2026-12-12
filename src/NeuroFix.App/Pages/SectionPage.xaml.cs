@@ -14,6 +14,7 @@ public sealed partial class SectionPage : Page
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
+        ArgumentNullException.ThrowIfNull(e);
         base.OnNavigatedTo(e);
         if (e.Parameter is NavItem nav)
         {
