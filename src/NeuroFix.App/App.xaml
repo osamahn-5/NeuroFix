@@ -7,10 +7,66 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+        <ResourceDictionary Source="Styles/Theme.xaml" />
       </ResourceDictionary.MergedDictionaries>
-      <!-- لون التمييز: أخضر مزرق -->
-      <Color x:Key="SystemAccentColor">#14B8A6</Color>
-      <SolidColorBrush x:Key="NeuroAccentBrush" Color="#14B8A6" />
+      <!-- لون التمييز: الأزرق المعتمد في التصميم -->
+      <Color x:Key="SystemAccentColor">#4C9EFF</Color>
+      <SolidColorBrush x:Key="NeuroAccentBrush" Color="#4C9EFF" />
+
+      <!-- الشريط الجانبي والمحتوى (إعادة تعريف موارد NavigationView الخفيفة) -->
+      <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#0B0E13" />
+      <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#0B0E13" />
+      <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#0E1116" />
+      <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#16263D" />
+      <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#1B2F4D" />
+      <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#1B2F4D" />
+      <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="NavigationViewItemForeground" Color="#AEB7C6" />
+
+      <x:Double x:Key="ContentDialogMaxWidth">760</x:Double>
+
+      <!-- الزر الرئيسي يرث AccentButtonStyle وألوانه تأتي من الموارد أدناه (تشمل حالات المرور والضغط) -->
+      <SolidColorBrush x:Key="AccentButtonBackground" Color="#4C9EFF" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#6BB0FF" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#3B86DD" />
+      <SolidColorBrush x:Key="AccentButtonForeground" Color="#06101F" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#06101F" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#06101F" />
+
+      <!-- أزرار: أهداف لمس لا تقل عن 44 -->
+      <Style x:Key="NeuroPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource NeuroButtonRadius}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="22,0" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </Style>
+      <Style x:Key="NeuroSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource NeuroTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource NeuroOutlineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource NeuroButtonRadius}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="18,0" />
+      </Style>
+      <Style x:Key="NeuroRowButtonStyle" TargetType="Button" BasedOn="{StaticResource NeuroSecondaryButtonStyle}">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="14,0" />
+      </Style>
+      <Style x:Key="NeuroQuickActionStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{StaticResource NeuroInsetBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource NeuroTextBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource NeuroButtonRadius}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+      </Style>
     </ResourceDictionary>
   </Application.Resources>
 </Application>

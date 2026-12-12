@@ -1,0 +1,36 @@
+<Page
+    x:Class="NeuroFix.Shell.Pages.ResultPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{StaticResource NeuroBgBrush}">
+  <ScrollViewer>
+    <StackPanel Padding="40,32" Spacing="20">
+
+      <StackPanel Orientation="Horizontal" Spacing="14">
+        <Grid Width="44" Height="44" VerticalAlignment="Center">
+          <Ellipse Fill="{StaticResource NeuroGreenBgBrush}" />
+          <FontIcon Glyph="&#xE73E;" FontSize="20" Foreground="{StaticResource NeuroGreenBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="TitleText" FontSize="26" FontWeight="Bold" TextWrapping="Wrap" Foreground="{StaticResource NeuroTextBrush}" />
+          <TextBlock x:Name="SubtitleText" Style="{StaticResource NeuroSubtitleStyle}" />
+        </StackPanel>
+      </StackPanel>
+
+      <Grid x:Name="MetricsGrid" ColumnSpacing="14" />
+
+      <Border Style="{StaticResource NeuroCardStyle}" Padding="22,8">
+        <StackPanel>
+          <TextBlock x:Name="DoneTitle" Style="{StaticResource NeuroSectionTitleStyle}" Margin="0,14,0,6" />
+          <StackPanel x:Name="StepsPanel" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <Button x:Name="HomeButton" Style="{StaticResource NeuroPrimaryButtonStyle}" MinHeight="46" Click="OnHomeClick" />
+        <Button x:Name="UndoAllButton" Style="{StaticResource NeuroSecondaryButtonStyle}" MinHeight="46" Click="OnUndoAllClick" />
+        <HyperlinkButton x:Name="LogButton" MinHeight="46" Foreground="{StaticResource NeuroSoftBrush}" Click="OnLogClick" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Page>
