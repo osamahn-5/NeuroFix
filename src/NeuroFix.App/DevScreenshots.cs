@@ -14,14 +14,20 @@ namespace NeuroFix.Shell;
 internal static class DevScreenshots
 {
     private const string Flag = "--screenshots";
+    private const string WaitFlag = "--screenshots-wait";
 
     /// <summary>يرجع مجلد الإخراج إذا طُلب الوضع، وإلا null.</summary>
-    public static string? TryGetOutputDir()
+    public static string? TryGetOutputDir() => FindArg(Flag);
+
+    /// <summary>وضع التصوير الخارجي: التطبيق يختار الصفحة ثم ينتظر أن تلتقطها سكربت خارجي.</summary>
+    public static string? TryGetWaitDir() => FindArg(WaitFlag);
+
+    private static string? FindArg(string flag)
     {
         var args = Environment.GetCommandLineArgs();
         for (var i = 0; i < args.Length - 1; i++)
         {
-            if (string.Equals(args[i], Flag, StringComparison.Ordinal))
+            if (string.Equals(args[i], flag, StringComparison.Ordinal))
             {
                 return args[i + 1];
             }
@@ -30,11 +36,16 @@ internal static class DevScreenshots
         return null;
     }
 
-    public static async Task RunAsync(MainWindow window, string outputDir)
+    public static async Task RunAsync(MainWindow window, string outputDir, bool externalCapture = false)
     {
         try
         {
             Directory.CreateDirectory(outputDir);
+            if (externalCapture)
+            {
+                window.AppWindow.Move(new PointInt32(0, 0));
+            }
+
             window.AppWindow.ResizeClient(new SizeInt32(1280, 800));
             await Task.Delay(1500);
 
@@ -63,7 +74,14 @@ internal static class DevScreenshots
 
                 await Task.Delay(1000);
                 var name = string.Create(CultureInfo.InvariantCulture, $"{index:00}-{item.Key}.png");
-                await CaptureAsync(window, Path.Combine(outputDir, name));
+                if (externalCapture)
+                {
+                    await WaitForExternalAsync(window, outputDir, name);
+                }
+                else
+                {
+                    await CaptureAsync(window, Path.Combine(outputDir, name));
+                }
             }
 
             Environment.Exit(0);
@@ -81,6 +99,25 @@ internal static class DevScreenshots
             }
 
             Environment.Exit(1);
+        }
+    }
+
+    private static async Task WaitForExternalAsync(Window window, string dir, string pngName)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(pngName);
+        var pos = window.AppWindow.Position;
+        var size = window.AppWindow.Size;
+        var ready = Path.Combine(dir, baseName + ".ready");
+        var done = Path.Combine(dir, baseName + ".done");
+        await File.WriteAllTextAsync(ready, string.Create(CultureInfo.InvariantCulture, $"{pos.X},{pos.Y},{size.Width},{size.Height}"));
+        for (var i = 0; i < 300 && !File.Exists(done); i++)
+        {
+            await Task.Delay(100);
+        }
+
+        if (!File.Exists(done))
+        {
+            throw new TimeoutException("لم تصل إشارة انتهاء التصوير الخارجي.");
         }
     }
 

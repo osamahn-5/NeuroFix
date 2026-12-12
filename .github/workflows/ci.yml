@@ -28,12 +28,36 @@ jobs:
       - name: Capture screenshots
         shell: pwsh
         run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $exe = Get-ChildItem src/NeuroFix.App/bin -Recurse -Filter NeuroFix.App.exe | Select-Object -First 1
           if (-not $exe) { throw "NeuroFix.App.exe not found" }
           $out = Join-Path $env:RUNNER_TEMP 'shots'
           New-Item -ItemType Directory -Force $out | Out-Null
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--screenshots', "`"$out`"" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "timeout" }
+          $scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Write-Host "screen: $($scr.Width)x$($scr.Height)"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--screenshots-wait', "`"$out`"" -PassThru
+          $deadline = (Get-Date).AddSeconds(120)
+          while (-not $p.HasExited -and (Get-Date) -lt $deadline) {
+            foreach ($r in Get-ChildItem $out -Filter *.ready) {
+              $base = [IO.Path]::GetFileNameWithoutExtension($r.Name)
+              $done = Join-Path $out "$base.done"
+              if (Test-Path $done) { continue }
+              $v = (Get-Content $r.FullName -Raw).Trim().Split(',') | ForEach-Object { [int]$_ }
+              $x = [Math]::Max(0, $v[0]); $y = [Math]::Max(0, $v[1])
+              $w = [Math]::Min($v[2], $scr.Width - $x); $h = [Math]::Min($v[3], $scr.Height - $y)
+              Start-Sleep -Milliseconds 500
+              $bmp = New-Object System.Drawing.Bitmap $w, $h
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size)
+              $g.Dispose()
+              $bmp.Save((Join-Path $out "$base.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+              $bmp.Dispose()
+              Set-Content $done 'ok'
+              Write-Host "captured $base ${w}x${h}"
+            }
+            Start-Sleep -Milliseconds 200
+          }
+          if (-not $p.HasExited) { $p.Kill(); Write-Host "timeout" }
           else { Write-Host "exit code: $($p.ExitCode)" }
           Get-ChildItem $out
           if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt" -Raw | Write-Host }
