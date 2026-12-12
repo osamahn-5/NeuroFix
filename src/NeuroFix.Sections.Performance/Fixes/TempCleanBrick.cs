@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using NeuroFix.Core.Contracts;
+using NeuroFix.Core.Execution;
 using NeuroFix.Core.Fixes;
 
 namespace NeuroFix.Sections.Performance.Fixes;
@@ -95,5 +96,5 @@ public sealed class TempCleanBrick : IFixBrick
     }
 
     public Task<FixOutcome> RollbackAsync(Snapshot snapshot, CancellationToken ct) =>
-        Task.FromResult(new FixOutcome(false, PerformanceFixKeys.NotReversible));
+        Task.FromResult(new FixOutcome(false, ExecutionKeys.NotReversible));
 }

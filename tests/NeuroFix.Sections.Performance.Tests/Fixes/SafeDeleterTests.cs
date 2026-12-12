@@ -1,3 +1,4 @@
+using NeuroFix.Core.Execution;
 using NeuroFix.Core.Fixes;
 using NeuroFix.Sections.Performance.Fixes;
 
@@ -173,6 +174,6 @@ public sealed class SafeDeleterTests
         var outcome = await brick.RollbackAsync(snapshot, CancellationToken.None);
 
         Assert.False(outcome.Succeeded);
-        Assert.Equal(PerformanceFixKeys.NotReversible, outcome.MessageKey);
+        Assert.Equal(ExecutionKeys.NotReversible, outcome.MessageKey);
     }
 }

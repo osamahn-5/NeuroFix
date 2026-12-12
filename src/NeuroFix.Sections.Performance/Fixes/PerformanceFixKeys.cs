@@ -19,9 +19,6 @@ public static class PerformanceFixKeys
     public const string PowerPlanSet = "fix.perf.power_plan_set";
     public const string PowerPlanRestored = "fix.perf.power_plan_restored";
 
-    /// <summary>عملية لا يمكن التراجع عنها (مثل حذف الملفات المؤقتة).</summary>
-    public const string NotReversible = "fix.not_reversible";
-
     /// <summary>العنصر المطلوب غير موجود؛ لم يتغير شيء.</summary>
     public const string TargetNotFound = "fix.target_not_found";
 
