@@ -7,4 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NeuroFix.Core\NeuroFix.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Rules\performance.rules.json" LogicalName="performance.rules.json" />
+  </ItemGroup>
 </Project>
