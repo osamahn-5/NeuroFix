@@ -71,6 +71,7 @@ public sealed partial class PerformancePage : Page
         {
             Text = Format.Bidi(metric.ValueText),
             FontSize = 26,
+            TextWrapping = TextWrapping.WrapWholeWords,
             FontWeight = Microsoft.UI.Text.FontWeights.Bold,
             Foreground = metric.Tone == Tone.Danger ? UiKit.Res("NeuroRedTextBrush") : UiKit.Res("NeuroTextBrush"),
         });
