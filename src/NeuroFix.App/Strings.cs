@@ -16,8 +16,13 @@ internal static class Strings
     {
         get
         {
-            var languages = ApplicationLanguages.Languages;
-            var first = languages.Count > 0 ? languages[0] : "ar-SA";
+            var first = Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride;
+            if (string.IsNullOrEmpty(first))
+            {
+                var languages = ApplicationLanguages.Languages;
+                first = languages.Count > 0 ? languages[0] : "ar-SA";
+            }
+
             return first.StartsWith("ar", StringComparison.OrdinalIgnoreCase)
                 ? FlowDirection.RightToLeft
                 : FlowDirection.LeftToRight;

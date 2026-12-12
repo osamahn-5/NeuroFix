@@ -8,6 +8,8 @@ public partial class App : Application
 
     public App()
     {
+        // العربية افتراضية بغض النظر عن لغة ويندوز؛ يجب ضبطها قبل أي تحميل للموارد.
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "ar-SA";
         InitializeComponent();
     }
 
