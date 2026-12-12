@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{StaticResource NeuroBgBrush}">
-  <ScrollViewer>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Padding="40,32" Spacing="20">
       <StackPanel Spacing="4">
         <TextBlock x:Name="TitleText" Style="{StaticResource NeuroPageTitleStyle}" />
@@ -14,7 +14,7 @@
 
       <Border Style="{StaticResource NeuroCardStyle}" Padding="0">
         <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
-          <Grid x:Name="TableGrid" MinWidth="760" />
+          <Grid x:Name="TableGrid" MinWidth="680" />
         </ScrollViewer>
       </Border>
     </StackPanel>

@@ -21,7 +21,7 @@ public sealed partial class LogPage : Page
         InitializeComponent();
 
         TitleText.Text = Strings.Get("Nav_Log");
-        SubtitleText.Text = Strings.Get("Log_Subtitle") + AppServices.DemoSuffix;
+        SubtitleText.Text = Format.Bidi(Strings.Get("Log_Subtitle") + AppServices.DemoSuffix);
         BuildChips();
 
         Loaded += OnLoaded;
@@ -75,7 +75,7 @@ public sealed partial class LogPage : Page
         TableGrid.Children.Clear();
         TableGrid.RowDefinitions.Clear();
         TableGrid.ColumnDefinitions.Clear();
-        double[] widths = [140, 0, 0, 190, 100];
+        double[] widths = [120, 0, 0, 180, 96];
         for (var c = 0; c < widths.Length; c++)
         {
             TableGrid.ColumnDefinitions.Add(new ColumnDefinition
@@ -114,14 +114,14 @@ public sealed partial class LogPage : Page
             }, last);
             AddCell(line, 1, new TextBlock
             {
-                Text = row.Action,
+                Text = Format.Bidi(row.Action),
                 FontSize = 14,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = UiKit.Res("NeuroTextBrush"),
             }, last);
             AddCell(line, 2, new TextBlock
             {
-                Text = row.Reason,
+                Text = Format.Bidi(row.Reason),
                 FontSize = 14,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = UiKit.Res("NeuroSoftBrush"),
@@ -174,7 +174,7 @@ public sealed partial class LogPage : Page
     {
         var cell = new Border
         {
-            Padding = new Thickness(18, 10, 18, 10),
+            Padding = new Thickness(14, 10, 14, 10),
             BorderBrush = UiKit.Res("NeuroBorderBrush"),
             BorderThickness = new Thickness(0, 0, 0, last ? 0 : 1),
             Child = content is Border { Child: null } ? null : content,

@@ -37,8 +37,8 @@ public sealed partial class ResultPage : Page
 
         // مع المحرك الحقيقي: لا تراجع بلا خطة منفّذة (التجربة الجافة مثلاً).
         UndoAllButton.IsEnabled = AppServices.IsDemo || _planId is not null;
-        TitleText.Text = model.Title;
-        SubtitleText.Text = model.Subtitle;
+        TitleText.Text = Format.Bidi(model.Title);
+        SubtitleText.Text = Format.Bidi(model.Subtitle);
 
         MetricsGrid.Children.Clear();
         MetricsGrid.ColumnDefinitions.Clear();
@@ -73,7 +73,7 @@ public sealed partial class ResultPage : Page
             // لا نعرض رقم «بعد» لم يُقس فعلاً: نكتفي بالقيمة الحالية مع «بانتظار القياس».
             values.Children.Add(new TextBlock
             {
-                Text = metric.BeforeText,
+                Text = Format.Bidi(metric.BeforeText),
                 FontSize = 30,
                 FontWeight = Microsoft.UI.Text.FontWeights.Bold,
                 Foreground = UiKit.Res("NeuroTextBrush"),
@@ -91,7 +91,7 @@ public sealed partial class ResultPage : Page
         {
             values.Children.Add(new TextBlock
             {
-                Text = metric.BeforeText,
+                Text = Format.Bidi(metric.BeforeText),
                 FontSize = 15,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(0, 0, 0, 4),
@@ -107,7 +107,7 @@ public sealed partial class ResultPage : Page
             });
             values.Children.Add(new TextBlock
             {
-                Text = metric.AfterText ?? string.Empty,
+                Text = Format.Bidi(metric.AfterText),
                 FontSize = 30,
                 FontWeight = Microsoft.UI.Text.FontWeights.Bold,
                 Foreground = UiKit.Res("NeuroGreenBrush"),
@@ -162,7 +162,7 @@ public sealed partial class ResultPage : Page
         };
         var text = new TextBlock
         {
-            Text = step.Text,
+            Text = Format.Bidi(step.Text),
             FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
