@@ -16,4 +16,84 @@
   <data name="Nav_Log" xml:space="preserve"><value>Log</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Section_ComingSoon" xml:space="preserve"><value>Basic scan — advanced analysis coming soon</value></data>
+  <data name="Common_DemoData" xml:space="preserve"><value>Demo data</value></data>
+  <data name="Common_Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Home_Greeting" xml:space="preserve"><value>Hello, this is your device status right now</value></data>
+  <data name="Home_LastScan" xml:space="preserve"><value>Last scan: </value></data>
+  <data name="Home_ScanNow" xml:space="preserve"><value>Scan device now</value></data>
+  <data name="Home_Status" xml:space="preserve"><value>Device status: </value></data>
+  <data name="Home_ScoreOf" xml:space="preserve"><value>out of 100</value></data>
+  <data name="Home_ScoreAria" xml:space="preserve"><value>Health score</value></data>
+  <data name="Home_Issues" xml:space="preserve"><value>Issues found</value></data>
+  <data name="Home_Critical" xml:space="preserve"><value>Critical issue</value></data>
+  <data name="Home_SafeFixes" xml:space="preserve"><value>Safe fixes ready</value></data>
+  <data name="Home_QuickActions" xml:space="preserve"><value>Quick actions</value></data>
+  <data name="Quick_SmartFix" xml:space="preserve"><value>Smart fix</value></data>
+  <data name="Quick_Gaming" xml:space="preserve"><value>Gaming scan</value></data>
+  <data name="Quick_Network" xml:space="preserve"><value>Internet scan</value></data>
+  <data name="Quick_Assistant" xml:space="preserve"><value>AI assistant</value></data>
+  <data name="Home_TopCause" xml:space="preserve"><value>Most likely cause now</value></data>
+  <data name="Home_ViewPlan" xml:space="preserve"><value>View plan and fix</value></data>
+  <data name="Home_Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Home_Recent" xml:space="preserve"><value>What changed recently?</value></data>
+  <data name="Cause_Confidence" xml:space="preserve"><value>Confidence</value></data>
+  <data name="Cause_Impact" xml:space="preserve"><value>Impact</value></data>
+  <data name="Cause_Level" xml:space="preserve"><value>Level</value></data>
+  <data name="Cause_Action" xml:space="preserve"><value>Suggested action: </value></data>
+  <data name="Band_Excellent" xml:space="preserve"><value>Excellent</value></data>
+  <data name="Band_Good" xml:space="preserve"><value>Good</value></data>
+  <data name="Band_Fair" xml:space="preserve"><value>Fair</value></data>
+  <data name="Band_Poor" xml:space="preserve"><value>Poor</value></data>
+  <data name="Impact_Low" xml:space="preserve"><value>Low</value></data>
+  <data name="Impact_Medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="Impact_High" xml:space="preserve"><value>High</value></data>
+  <data name="Level_Safe" xml:space="preserve"><value>Safe</value></data>
+  <data name="Level_Medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="Level_Sensitive" xml:space="preserve"><value>Sensitive</value></data>
+  <data name="Perf_Subtitle" xml:space="preserve"><value>Deep scan finished a minute ago</value></data>
+  <data name="Perf_Rescan" xml:space="preserve"><value>Scan again</value></data>
+  <data name="Perf_FixSafe" xml:space="preserve"><value>Fix safe issues ({0})</value></data>
+  <data name="Perf_Analysis" xml:space="preserve"><value>Slowness analysis</value></data>
+  <data name="Perf_Cause1" xml:space="preserve"><value>First cause</value></data>
+  <data name="Perf_Cause2" xml:space="preserve"><value>Second cause</value></data>
+  <data name="Perf_Cause3" xml:space="preserve"><value>Third cause</value></data>
+  <data name="Perf_IfFixed" xml:space="preserve"><value>If we fix it: </value></data>
+  <data name="Perf_Issues" xml:space="preserve"><value>Issues found</value></data>
+  <data name="Metric_Cpu" xml:space="preserve"><value>Processor</value></data>
+  <data name="Metric_Memory" xml:space="preserve"><value>Memory</value></data>
+  <data name="Metric_DiskC" xml:space="preserve"><value>Disk C</value></data>
+  <data name="Metric_Boot" xml:space="preserve"><value>Boot time</value></data>
+  <data name="Action_Clean" xml:space="preserve"><value>Clean</value></data>
+  <data name="Action_Disable" xml:space="preserve"><value>Disable</value></data>
+  <data name="Action_ChangeWithApproval" xml:space="preserve"><value>Change with approval</value></data>
+  <data name="Plan_Level" xml:space="preserve"><value>Plan level: </value></data>
+  <data name="Plan_NeedsAdmin" xml:space="preserve"><value>Needs administrator</value></data>
+  <data name="Plan_Before" xml:space="preserve"><value>Before running</value></data>
+  <data name="Plan_BeforeText" xml:space="preserve"><value>We save a snapshot of every setting that will change, with a ready undo plan.</value></data>
+  <data name="Plan_After" xml:space="preserve"><value>After running</value></data>
+  <data name="Plan_AfterText" xml:space="preserve"><value>We measure the result several times. If things clearly get worse, we undo automatically.</value></data>
+  <data name="Plan_UacNote" xml:space="preserve"><value>Windows will show an "Allow?" prompt once for step {0}.</value></data>
+  <data name="Plan_Approve" xml:space="preserve"><value>Approve — run the plan</value></data>
+  <data name="Plan_DryRun" xml:space="preserve"><value>Dry run: only show what would happen</value></data>
+  <data name="Result_FreeSpace" xml:space="preserve"><value>Free space on C</value></data>
+  <data name="Result_IdleMemory" xml:space="preserve"><value>Memory used at idle</value></data>
+  <data name="Result_Pending" xml:space="preserve"><value>Awaiting measurement</value></data>
+  <data name="Result_Done" xml:space="preserve"><value>What we did</value></data>
+  <data name="Result_NotReversible" xml:space="preserve"><value>Cannot be undone (temporary files only)</value></data>
+  <data name="Result_Home" xml:space="preserve"><value>Back to home</value></data>
+  <data name="Result_UndoAll" xml:space="preserve"><value>Undo the whole plan</value></data>
+  <data name="Result_ViewLog" xml:space="preserve"><value>View in log</value></data>
+  <data name="Log_Subtitle" xml:space="preserve"><value>Everything the app did on your device, why, and whether it worked. It cannot be edited or deleted</value></data>
+  <data name="Log_ColTime" xml:space="preserve"><value>Time</value></data>
+  <data name="Log_ColAction" xml:space="preserve"><value>Action</value></data>
+  <data name="Log_ColWhy" xml:space="preserve"><value>Why</value></data>
+  <data name="Log_ColResult" xml:space="preserve"><value>Result</value></data>
+  <data name="Filter_All" xml:space="preserve"><value>All</value></data>
+  <data name="Filter_Ok" xml:space="preserve"><value>Succeeded</value></data>
+  <data name="Filter_RolledBack" xml:space="preserve"><value>Rolled back</value></data>
+  <data name="Filter_Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Outcome_Ok" xml:space="preserve"><value>Succeeded</value></data>
+  <data name="Outcome_RolledBack" xml:space="preserve"><value>Rolled back automatically</value></data>
+  <data name="Outcome_Rejected" xml:space="preserve"><value>Rejected</value></data>
 </root>
