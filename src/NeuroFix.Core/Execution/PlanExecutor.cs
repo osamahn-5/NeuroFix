@@ -30,6 +30,10 @@ public sealed class PlanExecutor
     {
         ArgumentNullException.ThrowIfNull(plan);
 
+        // نسخة خاصة مجمّدة قبل التحقق: ما يُفحص هو بالضبط ما يُنفّذ، حتى لو عدّل المستدعي قوائمه
+        // أو قواميسه بعد التحقق، أو مرّر قاموساً يعطي قيمة عند العدّ وقيمة أخرى عند الفهرسة.
+        plan = Freeze(plan);
+
         var validation = FixPlanValidator.Validate(plan, _registry);
         if (!validation.IsValid)
         {
@@ -231,6 +235,51 @@ public sealed class PlanExecutor
         await AppendAsync(planId, brick.Id, argsJson, outcome, key, snapshotJson, CancellationToken.None)
             .ConfigureAwait(false);
         return (outcome, key);
+    }
+
+    /// <summary>
+    /// ينسخ الخطوات والمعاملات (بعدّ واحد لكل قاموس) إلى مجموعات جديدة لا يملك المستدعي أي مرجع لها.
+    /// قاموس يعطي مفتاحاً مكرراً عند العدّ يُستبدل بخطوة لبنتها مجهولة فتُرفض الخطة كلها.
+    /// </summary>
+    private static FixPlan Freeze(FixPlan plan)
+    {
+        if (plan.Steps is null)
+        {
+            return plan;
+        }
+
+        var steps = new List<FixStep>();
+        foreach (var step in plan.Steps)
+        {
+            if (step is null)
+            {
+                steps.Add(null!);
+                continue;
+            }
+
+            if (step.Args is null)
+            {
+                steps.Add(new FixStep(step.BrickId, null!));
+                continue;
+            }
+
+            var args = new Dictionary<string, string>(StringComparer.Ordinal);
+            var duplicate = false;
+            foreach (var pair in step.Args)
+            {
+                if (pair.Key is null || !args.TryAdd(pair.Key, pair.Value))
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+
+            steps.Add(duplicate
+                ? new FixStep(string.Empty, new Dictionary<string, string>(StringComparer.Ordinal).AsReadOnly())
+                : new FixStep(step.BrickId, args.AsReadOnly()));
+        }
+
+        return plan with { Steps = steps.AsReadOnly() };
     }
 
     private static string SafeBrickId(FixPlan plan, int? stepIndex)

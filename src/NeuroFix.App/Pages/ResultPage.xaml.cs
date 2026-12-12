@@ -9,6 +9,8 @@ namespace NeuroFix.Shell.Pages;
 
 public sealed partial class ResultPage : Page
 {
+    private string? _planId;
+
     public ResultPage()
     {
         InitializeComponent();
@@ -31,6 +33,10 @@ public sealed partial class ResultPage : Page
 
     private void Render(ResultModel model)
     {
+        _planId = model.PlanId;
+
+        // مع المحرك الحقيقي: لا تراجع بلا خطة منفّذة (التجربة الجافة مثلاً).
+        UndoAllButton.IsEnabled = AppServices.IsDemo || _planId is not null;
         TitleText.Text = model.Title;
         SubtitleText.Text = model.Subtitle;
 
@@ -149,10 +155,10 @@ public sealed partial class ResultPage : Page
 
         var check = new TextBlock
         {
-            Text = "✓",
+            Text = step.Succeeded ? "✓" : "✕",
             FontWeight = Microsoft.UI.Text.FontWeights.Bold,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = UiKit.Res("NeuroGreenBrush"),
+            Foreground = step.Succeeded ? UiKit.Res("NeuroGreenBrush") : UiKit.Res("NeuroMutedBrush"),
         };
         var text = new TextBlock
         {
@@ -166,18 +172,28 @@ public sealed partial class ResultPage : Page
         grid.Children.Add(check);
         grid.Children.Add(text);
 
-        if (step.Reversible)
+        if (step.Reversible || step.UndoNeedsAdmin)
         {
             var undo = new Button
             {
                 Content = Strings.Get("Common_Undo"),
                 Style = UiKit.Sty("NeuroRowButtonStyle"),
+                IsEnabled = step.Reversible && (AppServices.IsDemo || _planId is not null),
             };
-            undo.Click += OnUndoStepClick;
+            if (step.UndoNeedsAdmin)
+            {
+                // التراجع عن خطوات المدير غير متاح من التطبيق في هذه المرحلة.
+                ToolTipService.SetToolTip(undo, Strings.Get("Undo_AdminLater"));
+            }
+            else
+            {
+                undo.Click += OnUndoStepClick;
+            }
+
             Grid.SetColumn(undo, 2);
             grid.Children.Add(undo);
         }
-        else
+        else if (step.Succeeded)
         {
             var note = UiKit.Text(Strings.Get("Result_NotReversible"), "NeuroCaptionStyle");
             note.Foreground = UiKit.Res("NeuroMutedBrush");
@@ -195,12 +211,22 @@ public sealed partial class ResultPage : Page
     private void OnLogClick(object sender, RoutedEventArgs e) =>
         AppServices.Window?.NavigateTo(NavTarget.Log, null);
 
-    // التراجع الفعلي يربطه Task 7 بسجل التراجع في المحرك؛ المصدر التجريبي لا ينفّذ شيئاً.
-    private void OnUndoStepClick(object sender, RoutedEventArgs e)
-    {
-    }
+    // التراجع يعمل على مستوى الخطة (PlanExecutor.RollbackAsync)، فزر الخطوة وزر «الكل» يتراجعان عن الخطة نفسها.
+    // المصدر التجريبي لا ينفّذ شيئاً.
+    private async void OnUndoStepClick(object sender, RoutedEventArgs e) => await UndoAsync();
 
-    private void OnUndoAllClick(object sender, RoutedEventArgs e)
+    private async void OnUndoAllClick(object sender, RoutedEventArgs e) => await UndoAsync();
+
+    private async Task UndoAsync()
     {
+        if (_planId is null || AppServices.Data is not IEngineActions engine)
+        {
+            return;
+        }
+
+        UndoAllButton.IsEnabled = false;
+        await engine.UndoPlanAsync(_planId, CancellationToken.None);
+        _planId = null;
+        AppServices.Window?.NavigateTo(NavTarget.Log, null);
     }
 }

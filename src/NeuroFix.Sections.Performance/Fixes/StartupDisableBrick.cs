@@ -4,6 +4,7 @@ using System.Security;
 using Microsoft.Win32;
 using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Fixes;
+using NeuroFix.Sections.Performance.Scanners;
 
 namespace NeuroFix.Sections.Performance.Fixes;
 
@@ -111,6 +112,13 @@ public sealed class StartupDisableBrick : IFixBrick
             return Task.FromResult(new FixOutcome(false, validation.ErrorKey ?? FixErrorKeys.ParamPattern));
         }
 
+        // عناصر الحماية والعتاد الأساسية لا تُعطّل أبداً — يُفرض هنا داخل اللبنة نفسها،
+        // لأن الخطة قد لا تأتي من PlanBuilder (برنامج خبيث يشغّل المساعد بخطة معدّلة، أو خطة من الذكاء الاصطناعي).
+        if (EssentialStartup.IsEssential(args[NameParam]))
+        {
+            return Task.FromResult(new FixOutcome(false, FixErrorKeys.ParamNotAllowed));
+        }
+
         try
         {
             var target = FindTarget(args[NameParam]);
@@ -120,6 +128,11 @@ public sealed class StartupDisableBrick : IFixBrick
             }
 
             var (location, name) = target.Value;
+            if (EssentialStartup.IsEssential(name))
+            {
+                return Task.FromResult(new FixOutcome(false, FixErrorKeys.ParamNotAllowed));
+            }
+
             using var approved = _hive.CreateSubKey(ApprovedPath(location), writable: true);
 
             // قيمة موجودة بنوع غير ثنائي لا يمكن ضمان استعادتها كما هي: نرفض دون تغيير.

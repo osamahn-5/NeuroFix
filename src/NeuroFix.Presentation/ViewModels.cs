@@ -22,12 +22,30 @@ public sealed record PlanModel(string Title, string Subtitle, LevelTone Level, I
 
 public sealed record ResultMetricModel(string TitleKey, string BeforeText, string? AfterText, bool Pending, string Caption);
 
-public sealed record ResultStepModel(string Text, bool Reversible);
+public sealed record ResultStepModel(string Text, bool Reversible)
+{
+    /// <summary>هل نُفّذت الخطوة فعلاً؟ (المصدر التجريبي: نعم دائماً).</summary>
+    public bool Succeeded { get; init; } = true;
 
-public sealed record LogRowModel(DateTimeOffset At, string Action, string Reason, string OutcomeKey, Tone OutcomeTone, bool CanUndo);
+    /// <summary>خطوة نُفّذت بصلاحيات مدير ويمكن التراجع عنها لاحقاً، لكن ليس من التطبيق في هذه المرحلة.</summary>
+    public bool UndoNeedsAdmin { get; init; }
+}
+
+public sealed record LogRowModel(DateTimeOffset At, string Action, string Reason, string OutcomeKey, Tone OutcomeTone, bool CanUndo)
+{
+    /// <summary>معرّف الخطة في سجل التدقيق (للتراجع)؛ null في المصدر التجريبي.</summary>
+    public string? PlanId { get; init; }
+
+    /// <summary>خطوة نُفّذت بصلاحيات مدير: التراجع عنها من التطبيق غير متاح في هذه المرحلة.</summary>
+    public bool UndoNeedsAdmin { get; init; }
+}
 
 public sealed record HomeModel(HealthModel Health, CauseModel? TopCause, string? TopCauseSectionKey, IReadOnlyList<ChangeModel> Changes);
 
 public sealed record PerformanceModel(IReadOnlyList<MetricModel> Metrics, IReadOnlyList<CauseModel> Causes, IReadOnlyList<IssueModel> Issues, int SafeFixCount);
 
-public sealed record ResultModel(string Title, string Subtitle, IReadOnlyList<ResultMetricModel> Metrics, IReadOnlyList<ResultStepModel> Steps);
+public sealed record ResultModel(string Title, string Subtitle, IReadOnlyList<ResultMetricModel> Metrics, IReadOnlyList<ResultStepModel> Steps)
+{
+    /// <summary>معرّف الخطة المنفّذة (للتراجع)؛ null في التجربة الجافة والمصدر التجريبي.</summary>
+    public string? PlanId { get; init; }
+}

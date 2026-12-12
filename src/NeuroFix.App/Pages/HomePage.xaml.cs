@@ -44,7 +44,7 @@ public sealed partial class HomePage : Page
 
         SubtitleText.Text = Strings.Get("Home_LastScan")
             + Format.Relative(health.LastScan, now)
-            + " · " + Strings.Get("Common_DemoData");
+            + AppServices.DemoSuffix;
 
         ScoreText.Text = health.Score.ToString(System.Globalization.CultureInfo.InvariantCulture);
         UiKit.SetRingArc(RingArc, health.Score, health.Tone);
@@ -86,7 +86,11 @@ public sealed partial class HomePage : Page
         return grid;
     }
 
-    private async void OnScanClick(object sender, RoutedEventArgs e) => await LoadAsync();
+    private async void OnScanClick(object sender, RoutedEventArgs e)
+    {
+        (AppServices.Data as IEngineActions)?.InvalidateScan();
+        await LoadAsync();
+    }
 
     private async void OnSmartFixClick(object sender, RoutedEventArgs e) => await PlanFlow.RunAsync(XamlRoot);
 

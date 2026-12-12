@@ -18,11 +18,39 @@
     <DefaultLanguage>ar-SA</DefaultLanguage>
     <!-- وعي DPI لكل شاشة (وإلا تظهر الواجهة ضبابية) كما في قالب WinUI الرسمي -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- المساعد NeuroFix.Elevated يُبنى ذاتي الاحتواء عبر AdditionalProperties أدناه؛ فحص NETSDK1150 لا يرى ذلك -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
     <!-- كود الواجهة (code-behind) لا يستفيد من هذه القواعد -->
     <NoWarn>$(NoWarn);CA1515;CA1822;CA1707;CA1724</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <ProjectReference Include="..\NeuroFix.Presentation\NeuroFix.Presentation.csproj" />
+    <ProjectReference Include="..\NeuroFix.Composition\NeuroFix.Composition.csproj" />
+    <!--
+      المساعد بصلاحيات مدير: لا يُستخدم كمكتبة، بل يُبنى ذاتي الاحتواء لـ win-x64 (مثل التطبيق)
+      ثم تُنسخ ملفاته بجانب NeuroFix.App.exe (انظر الهدف CopyElevatedHelper أدناه).
+    -->
+    <ProjectReference Include="..\NeuroFix.Elevated\NeuroFix.Elevated.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      AdditionalProperties="RuntimeIdentifier=win-x64;SelfContained=true" />
   </ItemGroup>
+
+  <!--
+    ينسخ NeuroFix.Elevated.exe وملفاته الأساسية إلى مجلد التطبيق. ملفات وقت التشغيل نفسها موجودة أصلاً
+    لأن التطبيق ذاتي الاحتواء لنفس المنصة. البناء يفشل إن لم يوجد المساعد بجانب التطبيق (تحقق في CI).
+  -->
+  <Target Name="CopyElevatedHelper" AfterTargets="Build">
+    <PropertyGroup>
+      <!-- منصة التطبيق (x64) تنتقل للمشروع المرجعي فتضيف مجلداً باسمها؛ وإلا فالمسار الافتراضي -->
+      <_ElevatedOutDir>$(MSBuildThisFileDirectory)..\NeuroFix.Elevated\bin\$(Platform)\$(Configuration)\net10.0-windows\win-x64\</_ElevatedOutDir>
+      <_ElevatedOutDir Condition="!Exists('$(_ElevatedOutDir)NeuroFix.Elevated.exe')">$(MSBuildThisFileDirectory)..\NeuroFix.Elevated\bin\$(Configuration)\net10.0-windows\win-x64\</_ElevatedOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ElevatedFiles Include="$(_ElevatedOutDir)NeuroFix.Elevated.exe;$(_ElevatedOutDir)NeuroFix.Elevated.dll;$(_ElevatedOutDir)NeuroFix.Elevated.runtimeconfig.json;$(_ElevatedOutDir)NeuroFix.Elevated.deps.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ElevatedFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(OutDir)NeuroFix.Elevated.exe')" Text="NeuroFix.Elevated.exe was not copied next to the app ($(OutDir))." />
+  </Target>
 </Project>

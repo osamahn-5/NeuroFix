@@ -96,4 +96,98 @@
   <data name="Outcome_Ok" xml:space="preserve"><value>Succeeded</value></data>
   <data name="Outcome_RolledBack" xml:space="preserve"><value>Rolled back automatically</value></data>
   <data name="Outcome_Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Impact_Critical" xml:space="preserve"><value>Critical</value></data>
+  <data name="Cause_Perf_DiskFull" xml:space="preserve"><value>Drive {0} is almost full ({1})</value></data>
+  <data name="Cause_Perf_StartupHeavy" xml:space="preserve"><value>{0} programs start with Windows, {1} of them non-essential</value></data>
+  <data name="Cause_Perf_PowerSaver" xml:space="preserve"><value>The Power saver plan limits processor performance</value></data>
+  <data name="Cause_Perf_MemoryPressure" xml:space="preserve"><value>Memory is {0} used</value></data>
+  <data name="Cause_Perf_TempLarge" xml:space="preserve"><value>Many temporary files ({0})</value></data>
+  <data name="CauseAction_perf_disk_full" xml:space="preserve"><value>Clean temporary files older than 24 hours.</value></data>
+  <data name="CauseAction_perf_startup_heavy" xml:space="preserve"><value>Disable non-essential startup programs. One-click undo.</value></data>
+  <data name="CauseAction_perf_power_saver" xml:space="preserve"><value>Switch the power plan to Balanced. One-click undo.</value></data>
+  <data name="CauseAction_perf_memory_pressure" xml:space="preserve"><value>No safe automatic fix yet. Close heavy programs you don't need.</value></data>
+  <data name="CauseAction_perf_temp_large" xml:space="preserve"><value>Clean temporary files older than 24 hours.</value></data>
+  <data name="CauseAction_Generic" xml:space="preserve"><value>Review the proposed fix plan.</value></data>
+  <data name="CauseIfFixed_perf_disk_full" xml:space="preserve"><value>We measure free space before and after and show the real difference.</value></data>
+  <data name="CauseIfFixed_perf_startup_heavy" xml:space="preserve"><value>We expect faster startup; boot-time measurement comes in a later update.</value></data>
+  <data name="CauseIfFixed_perf_power_saver" xml:space="preserve"><value>The processor returns to its normal speed instead of the minimum.</value></data>
+  <data name="CauseIfFixed_perf_temp_large" xml:space="preserve"><value>We measure free space before and after and show the real difference.</value></data>
+  <data name="Caption_CpuAvg" xml:space="preserve"><value>Average of 3 samples</value></data>
+  <data name="Caption_MemoryOf" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Caption_DiskFree" xml:space="preserve"><value>{0} free of {1}</value></data>
+  <data name="Caption_BootLater" xml:space="preserve"><value>Boot-time measurement comes in a later update</value></data>
+  <data name="Caption_Measured" xml:space="preserve"><value>{0} · {1} · median of 3 samples</value></data>
+  <data name="Caption_DryRun" xml:space="preserve"><value>No after measurement: nothing changed.</value></data>
+  <data name="Issue_Temp" xml:space="preserve"><value>Temporary files: {0} (only those older than 24 hours are deleted)</value></data>
+  <data name="Issue_Startup" xml:space="preserve"><value>{0} non-essential startup programs</value></data>
+  <data name="Issue_PowerSaver" xml:space="preserve"><value>The Power saver plan limits processor performance</value></data>
+  <data name="Plan_Engine_Title" xml:space="preserve"><value>Proposed fix plan</value></data>
+  <data name="Plan_Engine_Subtitle" xml:space="preserve"><value>Built by the engine from the real scan · {0} steps</value></data>
+  <data name="Plan_Engine_Empty" xml:space="preserve"><value>No fixes proposed right now</value></data>
+  <data name="Plan_Engine_EmptySubtitle" xml:space="preserve"><value>Nothing needs a fix from the safe fix library.</value></data>
+  <data name="Step_CleanTemp" xml:space="preserve"><value>Clean your temporary files</value></data>
+  <data name="Step_CleanWindowsTemp" xml:space="preserve"><value>Clean Windows temporary files</value></data>
+  <data name="Step_CleanUpdateCache" xml:space="preserve"><value>Clean the old update cache</value></data>
+  <data name="Step_DisableStartup" xml:space="preserve"><value>Disable "{0}" at startup</value></data>
+  <data name="Step_PowerBalanced" xml:space="preserve"><value>Switch power plan to Balanced</value></data>
+  <data name="Step_PowerHigh" xml:space="preserve"><value>Switch power plan to High performance</value></data>
+  <data name="Step_Unknown" xml:space="preserve"><value>Unknown action ({0})</value></data>
+  <data name="Step_PlanRejected" xml:space="preserve"><value>Rejected plan</value></data>
+  <data name="Step_WithOutcome" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="StepDetail_Clean" xml:space="preserve"><value>Deletes only files older than 24 hours. Never touches your personal files; cannot be undone.</value></data>
+  <data name="StepDetail_DisableStartup" xml:space="preserve"><value>The program stays installed and you can open it anytime. Can be undone.</value></data>
+  <data name="StepDetail_Power" xml:space="preserve"><value>Raises processor performance; laptop battery life may drop slightly. Can be undone.</value></data>
+  <data name="Result_Engine_Ok" xml:space="preserve"><value>The plan was applied</value></data>
+  <data name="Result_Engine_Partial" xml:space="preserve"><value>Part of the plan was applied</value></data>
+  <data name="Result_Engine_None" xml:space="preserve"><value>Nothing changed on your PC</value></data>
+  <data name="Result_Engine_AutoRolledBack" xml:space="preserve"><value>Measurements clearly got worse, so we undid the changes</value></data>
+  <data name="Result_Engine_Subtitle" xml:space="preserve"><value>{0} of {1} steps · all numbers below were measured on your PC</value></data>
+  <data name="Result_Engine_DryTitle" xml:space="preserve"><value>Dry run: nothing changed on your PC</value></data>
+  <data name="Result_Engine_DrySubtitle" xml:space="preserve"><value>This is what the plan would do · {0} steps</value></data>
+  <data name="Result_Engine_NothingTitle" xml:space="preserve"><value>Nothing to apply</value></data>
+  <data name="Result_Engine_NothingSubtitle" xml:space="preserve"><value>The engine proposed no fix in the last scan.</value></data>
+  <data name="Verdict_Improved" xml:space="preserve"><value>Improved</value></data>
+  <data name="Verdict_NoChange" xml:space="preserve"><value>No notable change</value></data>
+  <data name="Verdict_Worse" xml:space="preserve"><value>Worse</value></data>
+  <data name="Verdict_Inconclusive" xml:space="preserve"><value>Not enough measurements to judge</value></data>
+  <data name="Outcome_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Outcome_Skipped" xml:space="preserve"><value>Not applied</value></data>
+  <data name="Undo_AdminLater" xml:space="preserve"><value>Undoing admin steps from the app comes in a later update. You can re-enable the program in Task Manager &gt; Startup.</value></data>
+  <data name="Msg_Generic" xml:space="preserve"><value>Result code: {0}</value></data>
+  <data name="Msg_fix_perf_cleaned" xml:space="preserve"><value>Cleaned</value></data>
+  <data name="Msg_fix_perf_startup_disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Msg_fix_perf_startup_restored" xml:space="preserve"><value>Restored</value></data>
+  <data name="Msg_fix_perf_power_plan_set" xml:space="preserve"><value>Power plan changed</value></data>
+  <data name="Msg_fix_perf_power_plan_restored" xml:space="preserve"><value>Previous power plan restored</value></data>
+  <data name="Msg_fix_target_not_found" xml:space="preserve"><value>Item not found; nothing changed</value></data>
+  <data name="Msg_fix_snapshot_invalid" xml:space="preserve"><value>Invalid snapshot; nothing changed</value></data>
+  <data name="Msg_fix_unsupported_state" xml:space="preserve"><value>Unexpected state; nothing changed</value></data>
+  <data name="Msg_fix_system_error" xml:space="preserve"><value>The system refused the operation</value></data>
+  <data name="Msg_fix_not_reversible" xml:space="preserve"><value>Cannot be undone</value></data>
+  <data name="Msg_exec_exception" xml:space="preserve"><value>Unexpected error; previous steps were undone</value></data>
+  <data name="Msg_exec_cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Msg_exec_skipped_after_failure" xml:space="preserve"><value>Skipped because an earlier step failed</value></data>
+  <data name="Msg_exec_rollback_failed" xml:space="preserve"><value>Undo failed</value></data>
+  <data name="Msg_exec_nothing_to_rollback" xml:space="preserve"><value>Nothing to undo</value></data>
+  <data name="Msg_exec_snapshot_invalid" xml:space="preserve"><value>Saved snapshot is invalid</value></data>
+  <data name="Msg_param_unknown" xml:space="preserve"><value>Unknown parameter</value></data>
+  <data name="Msg_param_missing" xml:space="preserve"><value>Missing parameter</value></data>
+  <data name="Msg_param_type" xml:space="preserve"><value>Wrong parameter type</value></data>
+  <data name="Msg_param_not_allowed" xml:space="preserve"><value>Value not allowed</value></data>
+  <data name="Msg_param_pattern" xml:space="preserve"><value>Value has an invalid format</value></data>
+  <data name="Msg_param_too_long" xml:space="preserve"><value>Value too long</value></data>
+  <data name="Msg_param_forbidden_chars" xml:space="preserve"><value>Value contains forbidden characters</value></data>
+  <data name="Msg_plan_empty" xml:space="preserve"><value>Empty plan</value></data>
+  <data name="Msg_plan_too_many_steps" xml:space="preserve"><value>Too many steps</value></data>
+  <data name="Msg_plan_unknown_brick" xml:space="preserve"><value>Not in the safe fix library</value></data>
+  <data name="Msg_elevated_cancelled" xml:space="preserve"><value>Administrator permission was not granted</value></data>
+  <data name="Msg_elevated_no_response" xml:space="preserve"><value>No response from the helper</value></data>
+  <data name="Msg_elevated_helper_missing" xml:space="preserve"><value>The helper file is missing next to the app</value></data>
+  <data name="Msg_elevated_launch_failed" xml:space="preserve"><value>Could not start the helper</value></data>
+  <data name="Msg_elevated_bad_response" xml:space="preserve"><value>Invalid helper response</value></data>
+  <data name="Msg_elevated_bad_request" xml:space="preserve"><value>Invalid request</value></data>
+  <data name="Msg_elevated_bad_path" xml:space="preserve"><value>Path not allowed</value></data>
+  <data name="Msg_elevated_too_large" xml:space="preserve"><value>Request too large</value></data>
+  <data name="Msg_elevated_not_admin_step" xml:space="preserve"><value>Step does not need administrator rights</value></data>
+  <data name="Msg_elevated_audit_unavailable" xml:space="preserve"><value>Audit log unavailable; nothing was done</value></data>
 </root>
