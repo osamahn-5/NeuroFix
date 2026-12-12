@@ -37,7 +37,7 @@ public sealed class PerformanceFixCatalogTests
     public void Plausible_temp_root(string path, bool expected) =>
         Assert.Equal(expected, PerformanceFixCatalog.IsPlausibleTempRoot(path));
 
-    private static void AssertBrick(IFixRegistry registry, string id, FixLevel level, bool admin, string param, params string[] allowed)
+    private static void AssertBrick(FixRegistry registry, string id, FixLevel level, bool admin, string param, params string[] allowed)
     {
         Assert.True(registry.TryGet(id, out var brick));
         Assert.Equal(level, brick.Level);
