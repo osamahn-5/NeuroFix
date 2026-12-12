@@ -4,7 +4,7 @@ namespace NeuroFix.Presentation.Tests;
 
 public class ResourceParityTests
 {
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NeuroFix.slnx")))
@@ -17,7 +17,7 @@ public class ResourceParityTests
             ?? throw new InvalidOperationException("لم يُعثر على NeuroFix.slnx فوق مجلد الاختبار.");
     }
 
-    private static Dictionary<string, string> Load(string language)
+    internal static Dictionary<string, string> Load(string language)
     {
         var path = Path.Combine(RepoRoot(), "src", "NeuroFix.App", "Strings", language, "Resources.resw");
         Assert.True(File.Exists(path), $"ملف الموارد غير موجود: {path}");

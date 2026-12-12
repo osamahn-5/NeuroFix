@@ -16,4 +16,84 @@
   <data name="Nav_Log" xml:space="preserve"><value>السجل</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>الإعدادات</value></data>
   <data name="Section_ComingSoon" xml:space="preserve"><value>فحص أساسي — التحليل المتقدم قريباً</value></data>
+  <data name="Common_DemoData" xml:space="preserve"><value>بيانات توضيحية</value></data>
+  <data name="Common_Undo" xml:space="preserve"><value>تراجع</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>إلغاء</value></data>
+  <data name="Home_Greeting" xml:space="preserve"><value>مرحباً، هذه حالة جهازك الآن</value></data>
+  <data name="Home_LastScan" xml:space="preserve"><value>آخر فحص: </value></data>
+  <data name="Home_ScanNow" xml:space="preserve"><value>افحص الجهاز الآن</value></data>
+  <data name="Home_Status" xml:space="preserve"><value>حالة الجهاز: </value></data>
+  <data name="Home_ScoreOf" xml:space="preserve"><value>من 100</value></data>
+  <data name="Home_ScoreAria" xml:space="preserve"><value>مؤشر الصحة</value></data>
+  <data name="Home_Issues" xml:space="preserve"><value>مشاكل مكتشفة</value></data>
+  <data name="Home_Critical" xml:space="preserve"><value>مشكلة حرجة</value></data>
+  <data name="Home_SafeFixes" xml:space="preserve"><value>إصلاحات آمنة جاهزة</value></data>
+  <data name="Home_QuickActions" xml:space="preserve"><value>إجراءات سريعة</value></data>
+  <data name="Quick_SmartFix" xml:space="preserve"><value>إصلاح ذكي</value></data>
+  <data name="Quick_Gaming" xml:space="preserve"><value>فحص الألعاب</value></data>
+  <data name="Quick_Network" xml:space="preserve"><value>فحص الإنترنت</value></data>
+  <data name="Quick_Assistant" xml:space="preserve"><value>المساعد الذكي</value></data>
+  <data name="Home_TopCause" xml:space="preserve"><value>السبب المرجح الآن</value></data>
+  <data name="Home_ViewPlan" xml:space="preserve"><value>عرض الخطة والإصلاح</value></data>
+  <data name="Home_Details" xml:space="preserve"><value>التفاصيل</value></data>
+  <data name="Home_Recent" xml:space="preserve"><value>ماذا تغيّر مؤخراً؟</value></data>
+  <data name="Cause_Confidence" xml:space="preserve"><value>الثقة</value></data>
+  <data name="Cause_Impact" xml:space="preserve"><value>التأثير</value></data>
+  <data name="Cause_Level" xml:space="preserve"><value>المستوى</value></data>
+  <data name="Cause_Action" xml:space="preserve"><value>الإجراء المقترح: </value></data>
+  <data name="Band_Excellent" xml:space="preserve"><value>ممتاز</value></data>
+  <data name="Band_Good" xml:space="preserve"><value>جيد</value></data>
+  <data name="Band_Fair" xml:space="preserve"><value>مقبول</value></data>
+  <data name="Band_Poor" xml:space="preserve"><value>ضعيف</value></data>
+  <data name="Impact_Low" xml:space="preserve"><value>منخفض</value></data>
+  <data name="Impact_Medium" xml:space="preserve"><value>متوسط</value></data>
+  <data name="Impact_High" xml:space="preserve"><value>مرتفع</value></data>
+  <data name="Level_Safe" xml:space="preserve"><value>آمن</value></data>
+  <data name="Level_Medium" xml:space="preserve"><value>متوسط</value></data>
+  <data name="Level_Sensitive" xml:space="preserve"><value>حساس</value></data>
+  <data name="Perf_Subtitle" xml:space="preserve"><value>فحص عميق اكتمل قبل دقيقة</value></data>
+  <data name="Perf_Rescan" xml:space="preserve"><value>إعادة الفحص</value></data>
+  <data name="Perf_FixSafe" xml:space="preserve"><value>إصلاح المشاكل الآمنة ({0})</value></data>
+  <data name="Perf_Analysis" xml:space="preserve"><value>تحليل سبب البطء</value></data>
+  <data name="Perf_Cause1" xml:space="preserve"><value>السبب الأول</value></data>
+  <data name="Perf_Cause2" xml:space="preserve"><value>السبب الثاني</value></data>
+  <data name="Perf_Cause3" xml:space="preserve"><value>السبب الثالث</value></data>
+  <data name="Perf_IfFixed" xml:space="preserve"><value>لو أصلحناه: </value></data>
+  <data name="Perf_Issues" xml:space="preserve"><value>المشاكل المكتشفة</value></data>
+  <data name="Metric_Cpu" xml:space="preserve"><value>المعالج</value></data>
+  <data name="Metric_Memory" xml:space="preserve"><value>الذاكرة</value></data>
+  <data name="Metric_DiskC" xml:space="preserve"><value>القرص C</value></data>
+  <data name="Metric_Boot" xml:space="preserve"><value>زمن الإقلاع</value></data>
+  <data name="Action_Clean" xml:space="preserve"><value>تنظيف</value></data>
+  <data name="Action_Disable" xml:space="preserve"><value>تعطيل</value></data>
+  <data name="Action_ChangeWithApproval" xml:space="preserve"><value>تغيير مع موافقة</value></data>
+  <data name="Plan_Level" xml:space="preserve"><value>مستوى الخطة: </value></data>
+  <data name="Plan_NeedsAdmin" xml:space="preserve"><value>يحتاج صلاحية مدير</value></data>
+  <data name="Plan_Before" xml:space="preserve"><value>قبل التنفيذ</value></data>
+  <data name="Plan_BeforeText" xml:space="preserve"><value>نحفظ لقطة لكل إعداد سيتغيّر، وخطة رجوع جاهزة.</value></data>
+  <data name="Plan_After" xml:space="preserve"><value>بعد التنفيذ</value></data>
+  <data name="Plan_AfterText" xml:space="preserve"><value>نقيس النتيجة عدة مرات. إن ساء الوضع بوضوح نتراجع تلقائياً.</value></data>
+  <data name="Plan_UacNote" xml:space="preserve"><value>سيعرض ويندوز نافذة «هل تسمح؟» مرة واحدة للخطوة {0}.</value></data>
+  <data name="Plan_Approve" xml:space="preserve"><value>موافق — نفّذ الخطة</value></data>
+  <data name="Plan_DryRun" xml:space="preserve"><value>تجربة جافة: اعرض ما سيحدث فقط</value></data>
+  <data name="Result_FreeSpace" xml:space="preserve"><value>المساحة الحرة على C</value></data>
+  <data name="Result_IdleMemory" xml:space="preserve"><value>الذاكرة المستخدمة عند الخمول</value></data>
+  <data name="Result_Pending" xml:space="preserve"><value>بانتظار القياس</value></data>
+  <data name="Result_Done" xml:space="preserve"><value>ماذا فعلنا</value></data>
+  <data name="Result_NotReversible" xml:space="preserve"><value>لا يمكن التراجع (ملفات مؤقتة فقط)</value></data>
+  <data name="Result_Home" xml:space="preserve"><value>العودة للرئيسية</value></data>
+  <data name="Result_UndoAll" xml:space="preserve"><value>تراجع عن الخطة كاملة</value></data>
+  <data name="Result_ViewLog" xml:space="preserve"><value>عرض في السجل</value></data>
+  <data name="Log_Subtitle" xml:space="preserve"><value>كل ما فعله التطبيق على جهازك، ولماذا، وهل نجح. لا يمكن تعديله أو حذفه</value></data>
+  <data name="Log_ColTime" xml:space="preserve"><value>الوقت</value></data>
+  <data name="Log_ColAction" xml:space="preserve"><value>الإجراء</value></data>
+  <data name="Log_ColWhy" xml:space="preserve"><value>لماذا</value></data>
+  <data name="Log_ColResult" xml:space="preserve"><value>النتيجة</value></data>
+  <data name="Filter_All" xml:space="preserve"><value>الكل</value></data>
+  <data name="Filter_Ok" xml:space="preserve"><value>نجح</value></data>
+  <data name="Filter_RolledBack" xml:space="preserve"><value>تراجعنا عنه</value></data>
+  <data name="Filter_Rejected" xml:space="preserve"><value>مرفوض</value></data>
+  <data name="Outcome_Ok" xml:space="preserve"><value>نجح</value></data>
+  <data name="Outcome_RolledBack" xml:space="preserve"><value>تراجعنا عنه تلقائياً</value></data>
+  <data name="Outcome_Rejected" xml:space="preserve"><value>مرفوض</value></data>
 </root>

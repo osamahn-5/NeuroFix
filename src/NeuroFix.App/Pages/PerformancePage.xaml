@@ -1,0 +1,44 @@
+<Page
+    x:Class="NeuroFix.Shell.Pages.PerformancePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{StaticResource NeuroBgBrush}">
+  <ScrollViewer>
+    <StackPanel Padding="40,32" Spacing="20">
+
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="TitleText" Style="{StaticResource NeuroPageTitleStyle}" />
+          <TextBlock x:Name="SubtitleText" Style="{StaticResource NeuroSubtitleStyle}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Button x:Name="RescanButton" Style="{StaticResource NeuroSecondaryButtonStyle}" Click="OnRescanClick" />
+          <Button x:Name="FixSafeButton" Style="{StaticResource NeuroPrimaryButtonStyle}" Padding="20,0" Click="OnFixClick" />
+        </StackPanel>
+      </Grid>
+
+      <!-- بطاقات القياس: تُبنى من النموذج -->
+      <Grid x:Name="MetricsGrid" ColumnSpacing="14" />
+
+      <!-- تحليل سبب البطء -->
+      <Border Style="{StaticResource NeuroCardStyle}" BorderBrush="{StaticResource NeuroHighlightBorderBrush}">
+        <StackPanel Spacing="14">
+          <TextBlock x:Name="AnalysisTitle" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource NeuroLinkBrush}" />
+          <Grid x:Name="CausesGrid" ColumnSpacing="14" />
+        </StackPanel>
+      </Border>
+
+      <!-- المشاكل المكتشفة -->
+      <Border Style="{StaticResource NeuroCardStyle}" Padding="22,8">
+        <StackPanel>
+          <TextBlock x:Name="IssuesTitle" Style="{StaticResource NeuroSectionTitleStyle}" Margin="0,14,0,6" />
+          <StackPanel x:Name="IssuesPanel" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Page>
