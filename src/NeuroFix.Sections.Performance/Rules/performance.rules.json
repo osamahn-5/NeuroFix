@@ -1,0 +1,58 @@
+[
+  {
+    "id": "perf.disk_full",
+    "section": "Performance",
+    "titleKey": "Cause_Perf_DiskFull",
+    "impact": "High",
+    "minScore": 0.9,
+    "conditions": [
+      { "evidenceKind": "disk.volume", "field": "usedPercent", "op": "Gte", "value": "90", "weight": 0.7 },
+      { "evidenceKind": "disk.volume", "field": "isSystem", "op": "Eq", "value": "true", "weight": 0.3 }
+    ],
+    "suggestedBrickIds": [ "perf.clean_temp", "perf.clean_system_temp" ]
+  },
+  {
+    "id": "perf.startup_heavy",
+    "section": "Performance",
+    "titleKey": "Cause_Perf_StartupHeavy",
+    "impact": "Medium",
+    "minScore": 0.6,
+    "conditions": [
+      { "evidenceKind": "startup.items", "field": "nonEssentialCount", "op": "Gte", "value": "3", "weight": 1.0 }
+    ],
+    "suggestedBrickIds": [ "perf.disable_startup" ]
+  },
+  {
+    "id": "perf.power_saver",
+    "section": "Performance",
+    "titleKey": "Cause_Perf_PowerSaver",
+    "impact": "Medium",
+    "minScore": 0.6,
+    "conditions": [
+      { "evidenceKind": "power.plan", "field": "scheme", "op": "Eq", "value": "PowerSaver", "weight": 1.0 }
+    ],
+    "suggestedBrickIds": [ "perf.set_power_plan" ]
+  },
+  {
+    "id": "perf.memory_pressure",
+    "section": "Performance",
+    "titleKey": "Cause_Perf_MemoryPressure",
+    "impact": "High",
+    "minScore": 0.6,
+    "conditions": [
+      { "evidenceKind": "perf.memory", "field": "usedPercent", "op": "Gte", "value": "85", "weight": 1.0 }
+    ],
+    "suggestedBrickIds": []
+  },
+  {
+    "id": "perf.temp_large",
+    "section": "Performance",
+    "titleKey": "Cause_Perf_TempLarge",
+    "impact": "Low",
+    "minScore": 0.6,
+    "conditions": [
+      { "evidenceKind": "temp.size", "field": "bytes", "op": "Gte", "value": "1073741824", "weight": 1.0 }
+    ],
+    "suggestedBrickIds": [ "perf.clean_temp" ]
+  }
+]

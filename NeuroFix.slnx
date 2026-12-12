@@ -7,11 +7,13 @@
     <Project Path="src/NeuroFix.Data/NeuroFix.Data.csproj" />
     <Project Path="src/NeuroFix.Elevated/NeuroFix.Elevated.csproj" />
     <Project Path="src/NeuroFix.Presentation/NeuroFix.Presentation.csproj" />
+    <Project Path="src/NeuroFix.Sections.Performance/NeuroFix.Sections.Performance.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NeuroFix.Core.Tests/NeuroFix.Core.Tests.csproj" />
     <Project Path="tests/NeuroFix.Data.Tests/NeuroFix.Data.Tests.csproj" />
     <Project Path="tests/NeuroFix.Elevated.Tests/NeuroFix.Elevated.Tests.csproj" />
     <Project Path="tests/NeuroFix.Presentation.Tests/NeuroFix.Presentation.Tests.csproj" />
+    <Project Path="tests/NeuroFix.Sections.Performance.Tests/NeuroFix.Sections.Performance.Tests.csproj" />
   </Folder>
 </Solution>
