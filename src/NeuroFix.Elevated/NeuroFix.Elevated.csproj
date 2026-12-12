@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>NeuroFix.Elevated</RootNamespace>
+    <AssemblyName>NeuroFix.Elevated</AssemblyName>
+    <!-- requireAdministrator: ويندوز يطلب نافذة UAC قبل أي تشغيل -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- الأنواع العامة مطلوبة لمشروع الاختبار (الواجهات المعلنة في الخطة public) -->
+    <NoWarn>$(NoWarn);CA1515</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NeuroFix.Elevated.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NeuroFix.Core\NeuroFix.Core.csproj" />
+  </ItemGroup>
+</Project>
