@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Execution;
 using NeuroFix.Core.Fixes;
@@ -9,7 +8,7 @@ namespace NeuroFix.Elevated;
 /// <summary>
 /// قلب المساعد بصلاحيات مدير. لا يثق بمن استدعاه أبداً:
 /// يفك الطلب بصرامة ← يعيد التحقق من الخطة كاملة ضد سجله الخاص ← يرفض أي خطوة لا تحتاج صلاحيات مدير
-/// ← ينفّذ تسلسلياً (لقطة ← تطبيق) ← عند أي فشل يتراجع عن الخطوات السابقة بالترتيب العكسي.
+/// ← ينفّذ عبر <see cref="PlanExecutor"/> (لقطة ← تطبيق؛ عند أي فشل تراجع عكسي عن الخطوات السابقة).
 /// كل شيء يُسجّل في سجل التدقيق.
 /// </summary>
 public sealed class ElevatedRunner
@@ -69,8 +68,7 @@ public sealed class ElevatedRunner
         }
 
         // 2) المساعد لا ينفّذ إلا لبنات RequiresAdmin؛ غيرها مكانه التطبيق العادي.
-        var bricks = new IFixBrick[plan.Steps.Count];
-        for (var i = 0; i < bricks.Length; i++)
+        for (var i = 0; i < plan.Steps.Count; i++)
         {
             if (!registry.TryGet(plan.Steps[i].BrickId, out var brick))
             {
@@ -83,147 +81,43 @@ public sealed class ElevatedRunner
                 return await RejectAsync(request.RequestId, plan.Id, brick.Id, ElevatedErrorKeys.NotAdminStep)
                     .ConfigureAwait(false);
             }
-
-            bricks[i] = brick;
         }
 
-        var steps = await ExecuteAsync(plan, bricks, ct).ConfigureAwait(false);
-        return new ElevationResponse(request.RequestId, true, null, Array.AsReadOnly(steps));
+        // 3) التنفيذ عبر PlanExecutor (يعيد التحقق مرة أخرى، ويتراجع عكسياً عند الفشل، ولا ينفّذ ما بعد الخطوة الفاشلة).
+        var recorder = new RecordingAuditLog(_log);
+        var executor = new PlanExecutor(registry, recorder, _time);
+        var result = await executor.ExecuteAsync(plan, ct).ConfigureAwait(false);
+        if (result.RejectKey is not null)
+        {
+            return Rejected(request.RequestId, result.RejectKey);
+        }
+
+        return new ElevationResponse(request.RequestId, true, null, ToStepResults(result, recorder.Entries));
     }
 
-    private async Task<ElevationStepResult[]> ExecuteAsync(
-        FixPlan plan,
-        IFixBrick[] bricks,
-        CancellationToken ct)
+    // الحالة النهائية لكل خطوة؛ اللقطة تُرفق فقط للخطوات التي بقيت مطبّقة (ليتراجع عنها التطبيق لاحقاً).
+    private static ElevationStepResult[] ToStepResults(PlanResult result, IReadOnlyList<AuditEntry> entries)
     {
-        var results = new List<ElevationStepResult>();
-        var applied = new List<(int Index, IFixBrick Brick, Snapshot Snapshot)>();
-        var failedAt = -1;
-
-        for (var i = 0; i < bricks.Length; i++)
+        var appliedSnapshots = new Queue<AuditEntry>(entries.Where(e => e.Outcome == AuditOutcome.Applied));
+        var steps = new ElevationStepResult[result.Steps.Count];
+        for (var i = 0; i < steps.Length; i++)
         {
-            var brick = bricks[i];
-            var args = plan.Steps[i].Args;
-            var argsJson = SerializeArgs(args);
-
-            var attempt = await TryApplyStepAsync(brick, args, ct).ConfigureAwait(false);
-            if (attempt.Succeeded)
+            var s = result.Steps[i];
+            string? snapshotJson = null;
+            if (s.Outcome == AuditOutcome.Applied
+                && appliedSnapshots.TryDequeue(out var entry)
+                && string.Equals(entry.BrickId, s.BrickId, StringComparison.Ordinal))
             {
-                await AppendAsync(plan.Id, brick.Id, argsJson, AuditOutcome.Applied, attempt.MessageKey, attempt.SnapshotJson)
-                    .ConfigureAwait(false);
-                results.Add(new ElevationStepResult(i, brick.Id, AuditOutcome.Applied, attempt.MessageKey, attempt.SnapshotJson));
-                applied.Add((i, brick, attempt.Snapshot!));
-                continue;
+                snapshotJson = entry.SnapshotJson;
             }
 
-            await AppendAsync(plan.Id, brick.Id, argsJson, AuditOutcome.Failed, attempt.MessageKey, attempt.SnapshotJson)
-                .ConfigureAwait(false);
-            results.Add(new ElevationStepResult(i, brick.Id, AuditOutcome.Failed, attempt.MessageKey, null));
-            failedAt = i;
-            break;
+            steps[i] = new ElevationStepResult(s.StepIndex, s.BrickId, s.Outcome, s.MessageKey, snapshotJson);
         }
 
-        if (failedAt < 0)
-        {
-            return results.ToArray();
-        }
-
-        // 3) تراجع عن الخطوات الناجحة السابقة بالترتيب العكسي. لا يُلغى التراجع حتى لو أُلغيت العملية.
-        for (var j = applied.Count - 1; j >= 0; j--)
-        {
-            var (index, brick, snapshot) = applied[j];
-            var (outcome, key) = await TryRollbackAsync(brick, snapshot).ConfigureAwait(false);
-            await AppendAsync(plan.Id, brick.Id, SerializeArgs(plan.Steps[index].Args), outcome, key, null)
-                .ConfigureAwait(false);
-            results.Add(new ElevationStepResult(index, brick.Id, outcome, key, null));
-        }
-
-        // 4) الخطوات بعد الفاشلة لا تُنفّذ أبداً.
-        for (var k = failedAt + 1; k < bricks.Length; k++)
-        {
-            var brick = bricks[k];
-            await AppendAsync(plan.Id, brick.Id, SerializeArgs(plan.Steps[k].Args), AuditOutcome.Skipped, ElevatedErrorKeys.StepNotRun, null)
-                .ConfigureAwait(false);
-            results.Add(new ElevationStepResult(k, brick.Id, AuditOutcome.Skipped, ElevatedErrorKeys.StepNotRun, null));
-        }
-
-        return results.ToArray();
+        return steps;
     }
 
-#pragma warning disable CA1031 // أي استثناء من لبنة = فشل الخطوة؛ لا يجوز أن يترك المساعد الجهاز نصف معدّل.
-    private static async Task<StepAttempt> TryApplyStepAsync(
-        IFixBrick brick,
-        IReadOnlyDictionary<string, string> args,
-        CancellationToken ct)
-    {
-        if (ct.IsCancellationRequested)
-        {
-            return StepAttempt.Fail(ElevatedErrorKeys.StepNotRun, null, null);
-        }
-
-        Snapshot? snapshot;
-        string? snapshotJson;
-        try
-        {
-            snapshot = await brick.CaptureAsync(args, ct).ConfigureAwait(false);
-            if (snapshot is null)
-            {
-                return StepAttempt.Fail(ElevatedErrorKeys.StepException, null, null);
-            }
-
-            snapshotJson = JsonSerializer.Serialize(snapshot);
-        }
-        catch (Exception)
-        {
-            return StepAttempt.Fail(ElevatedErrorKeys.StepException, null, null);
-        }
-
-        try
-        {
-            var outcome = await brick.ApplyAsync(args, ct).ConfigureAwait(false);
-            if (outcome is null)
-            {
-                return StepAttempt.Fail(ElevatedErrorKeys.StepException, snapshot, snapshotJson);
-            }
-
-            var key = outcome.MessageKey ?? ElevatedErrorKeys.StepException;
-            return outcome.Succeeded
-                ? new StepAttempt(true, key, snapshot, snapshotJson)
-                : StepAttempt.Fail(key, snapshot, snapshotJson);
-        }
-        catch (Exception)
-        {
-            return StepAttempt.Fail(ElevatedErrorKeys.StepException, snapshot, snapshotJson);
-        }
-    }
-
-    private static async Task<(AuditOutcome Outcome, string Key)> TryRollbackAsync(IFixBrick brick, Snapshot snapshot)
-    {
-        try
-        {
-            var result = await brick.RollbackAsync(snapshot, CancellationToken.None).ConfigureAwait(false);
-            if (result is null)
-            {
-                return (AuditOutcome.Failed, ElevatedErrorKeys.StepException);
-            }
-
-            var key = result.MessageKey ?? ElevatedErrorKeys.StepException;
-            if (result.Succeeded)
-            {
-                return (AuditOutcome.RolledBack, key);
-            }
-
-            // لبنة لا تدعم التراجع (مثل حذف الملفات المؤقتة): تُسجّل «متخطاة» ولا تُعد فشلاً.
-            return string.Equals(key, ElevatedErrorKeys.NotReversible, StringComparison.Ordinal)
-                ? (AuditOutcome.Skipped, key)
-                : (AuditOutcome.Failed, key);
-        }
-        catch (Exception)
-        {
-            return (AuditOutcome.Failed, ElevatedErrorKeys.StepException);
-        }
-    }
-
+#pragma warning disable CA1031 // سجل التدقيق لا يجوز أن يوقف التنفيذ أو التراجع في منتصفه.
     private async Task<bool> TryInitializeLogAsync(CancellationToken ct)
     {
         try
@@ -237,7 +131,7 @@ public sealed class ElevatedRunner
         }
     }
 
-    // فشل الكتابة في السجل بعد بدء التنفيذ لا يوقف التراجع؛ الرد يحمل كل النتائج على أي حال.
+    // فشل الكتابة في السجل لا يوقف شيئاً؛ الرد يحمل كل النتائج على أي حال.
     private async Task AppendAsync(
         string planId,
         string brickId,
@@ -275,15 +169,39 @@ public sealed class ElevatedRunner
     private static ElevationResponse Rejected(string requestId, string key) =>
         new(requestId, false, key, Array.Empty<ElevationStepResult>());
 
-    private static string SerializeArgs(IReadOnlyDictionary<string, string> args) => JsonSerializer.Serialize(args);
-
     // المعرّف قد يأتي من طلب غير موثوق: يُخزّن كبيانات فقط وبطول محدود.
     private static string Truncate(string? value) =>
         value is null ? string.Empty : value.Length <= MaxLoggedIdLength ? value : value[..MaxLoggedIdLength];
 
-    private sealed record StepAttempt(bool Succeeded, string MessageKey, Snapshot? Snapshot, string? SnapshotJson)
+    /// <summary>
+    /// يمرّر الإدخالات للسجل الحقيقي ويحتفظ بنسخة لهذا التشغيل فقط (لإرفاق اللقطات في الرد).
+    /// فشل السجل الحقيقي يُبتلع: لا يجوز أن يترك المساعد الجهاز نصف معدّل بسبب السجل.
+    /// </summary>
+    private sealed class RecordingAuditLog(IAuditLog inner) : IAuditLog
     {
-        public static StepAttempt Fail(string key, Snapshot? snapshot, string? snapshotJson) =>
-            new(false, key, snapshot, snapshotJson);
+        private readonly List<AuditEntry> _entries = [];
+
+        public IReadOnlyList<AuditEntry> Entries => _entries;
+
+        public Task InitializeAsync(CancellationToken ct) => Task.CompletedTask;
+
+        public async Task<long> AppendAsync(AuditEntry entry, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(entry);
+            var safe = entry with { BrickId = Truncate(entry.BrickId) };
+            _entries.Add(safe);
+#pragma warning disable CA1031 // انظر وصف الصنف.
+            try
+            {
+                return await inner.AppendAsync(safe, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+#pragma warning restore CA1031
+        }
+
+        public Task<IReadOnlyList<AuditEntry>> RecentAsync(int limit, CancellationToken ct) => inner.RecentAsync(limit, ct);
     }
 }

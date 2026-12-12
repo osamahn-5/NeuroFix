@@ -205,19 +205,28 @@ public class ElevatedRunnerTests
         Assert.Equal(expectedCalls, _calls);
         Assert.DoesNotContain(_calls, x => x.EndsWith("admin.d", StringComparison.Ordinal));
 
-        var expected = new (int, string, AuditOutcome)[]
+        // الرد: الحالة النهائية لكل خطوة.
+        var expectedFinal = new (int, string, AuditOutcome)[]
         {
-            (0, "admin.a", AuditOutcome.Applied),
-            (1, "admin.b", AuditOutcome.Applied),
-            (2, "admin.c", AuditOutcome.Failed),
-            (1, "admin.b", AuditOutcome.RolledBack),
             (0, "admin.a", AuditOutcome.RolledBack),
+            (1, "admin.b", AuditOutcome.RolledBack),
+            (2, "admin.c", AuditOutcome.Failed),
             (3, "admin.d", AuditOutcome.Skipped),
         };
-        Assert.Equal(expected, response.Steps.Select(s => (s.StepIndex, s.BrickId, s.Outcome)));
-        Assert.Equal(
-            expected.Select(x => (x.Item2, x.Item3)),
-            (await LoggedAsync()).Select(e => (e.BrickId, e.Outcome)));
+        Assert.Equal(expectedFinal, response.Steps.Select(s => (s.StepIndex, s.BrickId, s.Outcome)));
+        Assert.All(response.Steps, s => Assert.Null(s.SnapshotJson));
+
+        // السجل: الترتيب الزمني الكامل.
+        var expectedLog = new (string, AuditOutcome)[]
+        {
+            ("admin.a", AuditOutcome.Applied),
+            ("admin.b", AuditOutcome.Applied),
+            ("admin.c", AuditOutcome.Failed),
+            ("admin.b", AuditOutcome.RolledBack),
+            ("admin.a", AuditOutcome.RolledBack),
+            ("admin.d", AuditOutcome.Skipped),
+        };
+        Assert.Equal(expectedLog, (await LoggedAsync()).Select(e => (e.BrickId, e.Outcome)));
     }
 
     [Fact]
@@ -230,7 +239,7 @@ public class ElevatedRunnerTests
 
         Assert.True(response.Accepted);
         var failed = Assert.Single(response.Steps, s => s.Outcome == AuditOutcome.Failed);
-        Assert.Equal("elevated.step_exception", failed.MessageKey);
+        Assert.Equal(ExecutionKeys.Exception, failed.MessageKey);
         Assert.Contains("rollback:admin.a:admin.a-state", _calls);
         Assert.DoesNotContain(
             await LoggedAsync(),
@@ -245,8 +254,9 @@ public class ElevatedRunnerTests
 
         var response = await Runner(a, b).RunAsync(Request(Step("admin.a"), Step("admin.b")), CancellationToken.None);
 
-        var last = response.Steps[^1];
-        Assert.Equal((0, AuditOutcome.Skipped, "fix.not_reversible"), (last.StepIndex, last.Outcome, last.MessageKey));
+        var first = response.Steps[0];
+        Assert.Equal((0, AuditOutcome.Skipped, "fix.not_reversible"), (first.StepIndex, first.Outcome, first.MessageKey));
+        Assert.Equal(AuditOutcome.Failed, response.Steps[1].Outcome);
     }
 
     [Fact]

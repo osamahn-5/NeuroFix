@@ -10,13 +10,4 @@ public static class ElevatedErrorKeys
 
     /// <summary>تعذّر تهيئة سجل التدقيق؛ لا تنفيذ بلا سجل.</summary>
     public const string AuditUnavailable = "elevated.audit_unavailable";
-
-    /// <summary>رمت اللبنة استثناءً؛ تُعامل كفشل (لا يُنقل نص الاستثناء).</summary>
-    public const string StepException = "elevated.step_exception";
-
-    /// <summary>خطوة لم تُنفّذ لأن خطوة سابقة فشلت.</summary>
-    public const string StepNotRun = "elevated.step_not_run";
-
-    /// <summary>من FixErrorKeys في المرحلة 1 (Task 2) — لبنة لا تدعم التراجع.</summary>
-    public const string NotReversible = "fix.not_reversible";
 }
