@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+*.db
+*.db-*
+.env
+*.pfx
+*.snk
