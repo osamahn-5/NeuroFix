@@ -59,7 +59,7 @@ public sealed class StartupDisableBrickTests : IDisposable
     [Fact]
     public async Task Startup_folder_item_is_disabled_by_its_real_file_name()
     {
-        File.WriteAllBytes(Path.Combine(_startupFolder.Path, "Helper App.lnk"), [1, 2, 3]);
+        File.WriteAllBytes(Path.Combine(_startupFolder.Path, "Helper App.lnk"), new byte[3]);
         var brick = CreateBrick();
 
         var outcome = await brick.ApplyAsync(Args("helper app.lnk"), CancellationToken.None);
