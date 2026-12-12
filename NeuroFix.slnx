@@ -1,8 +1,11 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/NeuroFix.App/NeuroFix.App.csproj" />
     <Project Path="src/NeuroFix.Core/NeuroFix.Core.csproj" />
+    <Project Path="src/NeuroFix.Presentation/NeuroFix.Presentation.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NeuroFix.Core.Tests/NeuroFix.Core.Tests.csproj" />
+    <Project Path="tests/NeuroFix.Presentation.Tests/NeuroFix.Presentation.Tests.csproj" />
   </Folder>
 </Solution>

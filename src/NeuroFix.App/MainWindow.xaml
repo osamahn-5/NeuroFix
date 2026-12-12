@@ -1,0 +1,14 @@
+<Window
+    x:Class="NeuroFix.Shell.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <NavigationView
+      x:Name="RootNav"
+      PaneDisplayMode="Left"
+      IsSettingsVisible="False"
+      IsBackButtonVisible="Collapsed"
+      OpenPaneLength="260"
+      SelectionChanged="OnSelectionChanged">
+    <Frame x:Name="ContentFrame" />
+  </NavigationView>
+</Window>

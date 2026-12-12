@@ -1,0 +1,16 @@
+<Page
+    x:Class="NeuroFix.Shell.Pages.SectionPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Padding="32" Spacing="16">
+    <TextBlock x:Name="TitleText" Style="{StaticResource TitleTextBlockStyle}" />
+    <Border
+        Padding="20"
+        CornerRadius="8"
+        BorderThickness="1"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+      <TextBlock x:Name="CardText" TextWrapping="Wrap" Foreground="{StaticResource NeuroAccentBrush}" />
+    </Border>
+  </StackPanel>
+</Page>

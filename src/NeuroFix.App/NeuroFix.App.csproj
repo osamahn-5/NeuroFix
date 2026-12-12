@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <AssemblyName>NeuroFix.App</AssemblyName>
+    <RootNamespace>NeuroFix.Shell</RootNamespace>
+    <!-- AnyCPU مسموح كي ينجح dotnet build NeuroFix.slnx؛ الناتج x64 دائماً بسبب RuntimeIdentifier -->
+    <Platforms>AnyCPU;x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <!-- غير محزَّم + يحمل بيئة Windows App SDK معه فلا حاجة لتثبيت أي شيء -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <DefaultLanguage>ar-SA</DefaultLanguage>
+    <!-- كود الواجهة (code-behind) لا يستفيد من هذه القواعد -->
+    <NoWarn>$(NoWarn);CA1515;CA1822;CA1707;CA1724</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <ProjectReference Include="..\NeuroFix.Presentation\NeuroFix.Presentation.csproj" />
+  </ItemGroup>
+</Project>
