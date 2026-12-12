@@ -6,6 +6,8 @@ namespace NeuroFix.Sections.Performance.Tests.Scanners;
 
 public class PerformanceScannerTests
 {
+    private static readonly string[] KnownSchemes = ["PowerSaver", "Balanced", "HighPerformance", "Other"];
+
     private static PerformanceScanner Fake() => new(TimeProvider.System, TestSources.Fake());
 
     [Fact]
@@ -157,7 +159,7 @@ public class PerformanceScannerTests
 
         Assert.Contains(evidence, e => e.Kind == "disk.volume");
         var power = Assert.Single(evidence, e => e.Kind == "power.plan");
-        Assert.Contains(power.Data["scheme"], new[] { "PowerSaver", "Balanced", "HighPerformance", "Other" });
+        Assert.Contains(power.Data["scheme"], KnownSchemes);
         Assert.True(evidence.Count(e => e.Kind == "process.top") <= TopProcessScanner.TopCount);
     }
 
