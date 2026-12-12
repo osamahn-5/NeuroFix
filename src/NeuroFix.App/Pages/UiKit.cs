@@ -16,7 +16,7 @@ internal static class UiKit
 
     /// <summary>نص من resw فيه {0} و{1}... بأرقام لاتينية.</summary>
     public static string Fmt(string key, params object[] args) =>
-        string.Format(CultureInfo.InvariantCulture, Strings.Get(key), args);
+        Format.Bidi(string.Format(CultureInfo.InvariantCulture, Strings.Get(key), args));
 
     public static Brush ToneBrush(Tone tone) => tone switch
     {
@@ -48,7 +48,7 @@ internal static class UiKit
     };
 
     public static TextBlock Text(string text, string styleKey) =>
-        new() { Text = text, Style = Sty(styleKey) };
+        new() { Text = Format.Bidi(text), Style = Sty(styleKey) };
 
     /// <summary>شارة ملونة (حبة) بحسب النبرة.</summary>
     public static Border Pill(string text, Tone tone, double fontSize = 12, bool neutralPurple = false)
@@ -79,7 +79,7 @@ internal static class UiKit
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = text,
+                Text = Format.Bidi(text),
                 FontSize = fontSize,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 Foreground = fg,
@@ -159,10 +159,10 @@ internal static class UiKit
     private static TextBlock LabelValue(string label, string value, Brush valueBrush)
     {
         var tb = new TextBlock { FontSize = 14, Foreground = Res("NeuroTextBrush") };
-        tb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = label });
+        tb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.Bidi(label) });
         tb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run
         {
-            Text = value,
+            Text = Format.Bidi(value),
             FontWeight = Microsoft.UI.Text.FontWeights.Bold,
             Foreground = valueBrush,
         });

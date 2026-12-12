@@ -36,15 +36,57 @@ public sealed partial class HomePage : Page
         await LoadAsync();
     }
 
+    private bool? _narrow;
+
+    // عرض أقل من 1000 يُرتّب البطاقات عمودياً حتى لا تتكسر الكلمات داخلها.
+    private void OnPageSizeChanged(object sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize.Width < 1000);
+
+    private void ApplyLayout(bool narrow)
+    {
+        if (_narrow == narrow)
+        {
+            return;
+        }
+
+        _narrow = narrow;
+        Arrange(TopGrid, HealthCard, QuickCard, narrow, new GridLength(2, GridUnitType.Star));
+        Arrange(BottomGrid, CauseCard, RecentCard, narrow, new GridLength(1, GridUnitType.Star));
+    }
+
+    private static void Arrange(Grid grid, FrameworkElement first, FrameworkElement second, bool narrow, GridLength firstWide)
+    {
+        grid.ColumnDefinitions.Clear();
+        grid.RowDefinitions.Clear();
+        if (narrow)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(first, 0);
+            Grid.SetColumn(first, 0);
+            Grid.SetRow(second, 1);
+            Grid.SetColumn(second, 0);
+        }
+        else
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = firstWide });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetRow(first, 0);
+            Grid.SetColumn(first, 0);
+            Grid.SetRow(second, 0);
+            Grid.SetColumn(second, 1);
+        }
+    }
+
     private async Task LoadAsync()
     {
         var model = await AppServices.Data.GetHomeAsync(CancellationToken.None);
         var health = model.Health;
         var now = DateTimeOffset.Now;
 
-        SubtitleText.Text = Strings.Get("Home_LastScan")
+        SubtitleText.Text = Format.Bidi(Strings.Get("Home_LastScan")
             + Format.Relative(health.LastScan, now)
-            + AppServices.DemoSuffix;
+            + AppServices.DemoSuffix);
 
         ScoreText.Text = health.Score.ToString(System.Globalization.CultureInfo.InvariantCulture);
         UiKit.SetRingArc(RingArc, health.Score, health.Tone);
@@ -59,10 +101,10 @@ public sealed partial class HomePage : Page
         {
             CauseCard.Visibility = Visibility.Visible;
             CauseSection.Text = model.TopCauseSectionKey is { } key ? Strings.Get("Nav_" + key) : string.Empty;
-            CauseTitle.Text = cause.Title;
+            CauseTitle.Text = Format.Bidi(cause.Title);
             CauseDetailsHost.Content = UiKit.CauseDetails(cause, withColon: true);
             CauseBar.Value = cause.Confidence * 100;
-            CauseAction.Text = Strings.Get("Cause_Action") + cause.ActionText;
+            CauseAction.Text = Format.Bidi(Strings.Get("Cause_Action") + cause.ActionText);
         }
 
         ChangesPanel.Children.Clear();

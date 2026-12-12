@@ -18,7 +18,7 @@ public sealed partial class FixPlanDialog : ContentDialog
         SecondaryButtonText = Strings.Get("Plan_DryRun");
         CloseButtonText = Strings.Get("Common_Cancel");
 
-        SubtitleText.Text = plan.Subtitle;
+        SubtitleText.Text = Format.Bidi(plan.Subtitle);
         LevelHost.Content = UiKit.Pill(
             Strings.Get("Plan_Level") + Strings.Get(UiKit.LevelKey(plan.Level)),
             UiKit.ToneOf(plan.Level),
@@ -70,7 +70,7 @@ public sealed partial class FixPlanDialog : ContentDialog
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.Children.Add(new TextBlock
         {
-            Text = step.Title,
+            Text = Format.Bidi(step.Title),
             FontSize = 15,
             FontWeight = Microsoft.UI.Text.FontWeights.Bold,
             TextWrapping = TextWrapping.Wrap,

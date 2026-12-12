@@ -11,7 +11,7 @@ public sealed partial class PerformancePage : Page
         InitializeComponent();
 
         TitleText.Text = Strings.Get("Nav_Performance");
-        SubtitleText.Text = Strings.Get("Perf_Subtitle") + AppServices.DemoSuffix;
+        SubtitleText.Text = Format.Bidi(Strings.Get("Perf_Subtitle") + AppServices.DemoSuffix);
         RescanButton.Content = Strings.Get("Perf_Rescan");
         AnalysisTitle.Text = Strings.Get("Perf_Analysis");
         IssuesTitle.Text = Strings.Get("Perf_Issues");
@@ -69,15 +69,16 @@ public sealed partial class PerformancePage : Page
         });
         stack.Children.Add(new TextBlock
         {
-            Text = metric.ValueText,
+            Text = Format.Bidi(metric.ValueText),
             FontSize = 26,
+            TextWrapping = TextWrapping.WrapWholeWords,
             FontWeight = Microsoft.UI.Text.FontWeights.Bold,
             Foreground = metric.Tone == Tone.Danger ? UiKit.Res("NeuroRedTextBrush") : UiKit.Res("NeuroTextBrush"),
         });
         stack.Children.Add(UiKit.Bar(metric.Percent, metric.Tone));
         stack.Children.Add(new TextBlock
         {
-            Text = metric.Caption,
+            Text = Format.Bidi(metric.Caption),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Foreground = UiKit.Res("NeuroMutedBrush"),
@@ -106,7 +107,7 @@ public sealed partial class PerformancePage : Page
         });
         stack.Children.Add(new TextBlock
         {
-            Text = cause.Title,
+            Text = Format.Bidi(cause.Title),
             FontSize = 16,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
@@ -117,7 +118,7 @@ public sealed partial class PerformancePage : Page
         {
             stack.Children.Add(new TextBlock
             {
-                Text = Strings.Get("Perf_IfFixed") + ifFixed,
+                Text = Format.Bidi(Strings.Get("Perf_IfFixed") + ifFixed),
                 FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = UiKit.Res("NeuroSoftBrush"),
@@ -143,7 +144,7 @@ public sealed partial class PerformancePage : Page
         var pill = UiKit.LevelPill(issue.Level);
         var text = new TextBlock
         {
-            Text = issue.Text,
+            Text = Format.Bidi(issue.Text),
             FontSize = 15,
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,

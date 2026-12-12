@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace NeuroFix.Presentation;
 
@@ -9,15 +10,46 @@ public static class Format
     private const double Mb = Kb * 1024d;
     private const double Gb = Mb * 1024d;
 
-    /// <summary>0.78 يصبح «78%».</summary>
+    /// <summary>بداية عزل اتجاهي لاتيني (LRI).</summary>
+    public const char Lri = '\u2066';
+
+    /// <summary>نهاية العزل الاتجاهي (PDI).</summary>
+    public const char Pdi = '\u2069';
+
+    // رقم (مع فواصل عشرية أو وقت أو تاريخ) تتبعه وحدة اختيارية: % أو GB أو ث ... ولا تتبعها حروف.
+    private static readonly Regex NumericFragment = new(
+        @"[+~]?\d+(?:[.:/\-]\d+)*(?:\s?(?:%|(?:TB|GB|MB|KB|B|ث)(?!\p{L})))?",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// يعزل كل جزء رقمي (رقم + وحدة) داخل نص عربي بـ LRI…PDI حتى يظهر «78%» لا «%78».
+    /// آمن للاستدعاء المتكرر: يزيل العزل السابق ثم يعيده.
+    /// </summary>
+    public static string Bidi(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return text ?? string.Empty;
+        }
+
+        var clean = text.Replace(Lri.ToString(), string.Empty).Replace(Pdi.ToString(), string.Empty);
+        return NumericFragment.Replace(clean, m => Lri + m.Value + Pdi);
+    }
+
+    /// <summary>0.78 يصبح «78%» (معزولة اتجاهياً).</summary>
     public static string Percent(double fraction)
     {
         var value = Math.Round(fraction * 100d, MidpointRounding.AwayFromZero);
-        return value.ToString("0", CultureInfo.InvariantCulture) + "%";
+        return Bidi(value.ToString("0", CultureInfo.InvariantCulture) + "%");
     }
 
     /// <summary>حجم بالبايت إلى نص مثل «6.2 GB» أو «17 GB» (رقم عشري واحد كحد أقصى).</summary>
     public static string Size(long bytes)
+    {
+        return Bidi(SizePlain(bytes));
+    }
+
+    private static string SizePlain(long bytes)
     {
         var abs = Math.Abs((double)bytes);
         if (abs >= Gb)
@@ -39,7 +71,9 @@ public static class Format
     }
 
     /// <summary>وقت نسبي بالعربية: «منذ 3 دقائق»، «أمس»، «قبل يومين»، «قبل أسبوع».</summary>
-    public static string Relative(DateTimeOffset at, DateTimeOffset now)
+    public static string Relative(DateTimeOffset at, DateTimeOffset now) => Bidi(RelativePlain(at, now));
+
+    private static string RelativePlain(DateTimeOffset at, DateTimeOffset now)
     {
         var diff = now - at;
         if (diff < TimeSpan.FromMinutes(1))
@@ -77,7 +111,9 @@ public static class Format
     }
 
     /// <summary>«اليوم 23:16» أو «أمس 18:02» أو تاريخ كامل لما هو أقدم.</summary>
-    public static string DayTime(DateTimeOffset at, DateTimeOffset now)
+    public static string DayTime(DateTimeOffset at, DateTimeOffset now) => Bidi(DayTimePlain(at, now));
+
+    private static string DayTimePlain(DateTimeOffset at, DateTimeOffset now)
     {
         var time = at.ToString("HH:mm", CultureInfo.InvariantCulture);
         var dayDiff = (now.ToOffset(at.Offset).Date - at.Date).Days;
