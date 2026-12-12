@@ -36,6 +36,13 @@ jobs:
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "timeout" }
           else { Write-Host "exit code: $($p.ExitCode)" }
           Get-ChildItem $out
+          if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt" -Raw | Write-Host }
+          # الـ artifact غير قابل للتنزيل من بيئة الوكيل، فنطبع الصور base64 في السجل
+          foreach ($f in Get-ChildItem $out -Filter *.png) {
+            Write-Host "B64BEGIN $($f.Name)"
+            Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)))
+            Write-Host "B64END"
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
