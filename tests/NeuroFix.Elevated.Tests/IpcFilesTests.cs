@@ -22,61 +22,159 @@ public sealed class IpcFilesTests : IDisposable
         }
     }
 
+    private const string ReqName = "0123456789abcdef0123456789abcdef.req.json";
+    private const string RespName = "0123456789abcdef0123456789abcdef.resp.json";
+
+    private IpcDirectory Open() => Assert.IsType<IpcDirectory>(IpcDirectory.TryOpen(Root, _base));
+
     [Fact]
     public void Response_write_never_overwrites_existing_file()
     {
-        var path = Path.Combine(Root, "resp.json");
+        var path = Path.Combine(Root, RespName);
         File.WriteAllText(path, "original");
 
-        Assert.False(IpcFiles.TryWriteResponse(path, "{}"));
+        using var ipc = Open();
+        Assert.False(ipc.TryWriteResponse(RespName, "{}"));
         Assert.Equal("original", File.ReadAllText(path));
     }
 
     [Fact]
     public void Response_write_creates_new_file()
     {
-        var path = Path.Combine(Root, "resp.json");
+        using var ipc = Open();
+        Assert.True(ipc.TryWriteResponse(RespName, "{\"a\":1}"));
+        Assert.Equal("{\"a\":1}", File.ReadAllText(Path.Combine(Root, RespName)));
+    }
 
-        Assert.True(IpcFiles.TryWriteResponse(path, "{\"a\":1}"));
-        Assert.Equal("{\"a\":1}", File.ReadAllText(path));
+    [Fact]
+    public void Response_write_does_not_follow_symlink_with_same_name()
+    {
+        var victim = Path.Combine(_base, "victim.txt");
+        File.WriteAllText(victim, "keep");
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(Root, RespName), victim);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return; // لا صلاحية لإنشاء روابط في هذه البيئة.
+        }
+
+        using var ipc = Open();
+        Assert.False(ipc.TryWriteResponse(RespName, "{}"));
+        Assert.Equal("keep", File.ReadAllText(victim));
     }
 
     [Fact]
     public void Oversized_request_file_rejected()
     {
-        var path = Path.Combine(Root, "req.json");
-        File.WriteAllBytes(path, new byte[ElevationEnvelope.MaxBytes + 1]);
+        File.WriteAllBytes(Path.Combine(Root, ReqName), new byte[ElevationEnvelope.MaxBytes + 1]);
 
-        Assert.Null(IpcFiles.TryReadRequest(path, out var key));
+        using var ipc = Open();
+        Assert.Null(ipc.TryReadRequest(ReqName, out var key));
         Assert.Equal("elevated.too_large", key);
     }
 
     [Fact]
     public void Invalid_utf8_request_rejected()
     {
-        var path = Path.Combine(Root, "req.json");
         byte[] invalid = [0x7B, 0xFF, 0xFE, 0x7D];
-        File.WriteAllBytes(path, invalid);
+        File.WriteAllBytes(Path.Combine(Root, ReqName), invalid);
 
-        Assert.Null(IpcFiles.TryReadRequest(path, out var key));
+        using var ipc = Open();
+        Assert.Null(ipc.TryReadRequest(ReqName, out var key));
         Assert.Equal("elevated.bad_request", key);
     }
 
     [Fact]
     public void Missing_request_rejected_as_bad_path()
     {
-        Assert.Null(IpcFiles.TryReadRequest(Path.Combine(Root, "none.json"), out var key));
+        using var ipc = Open();
+        Assert.Null(ipc.TryReadRequest(ReqName, out var key));
         Assert.Equal("elevated.bad_path", key);
     }
 
     [Fact]
     public void Valid_request_read()
     {
-        var path = Path.Combine(Root, "req.json");
-        File.WriteAllText(path, "{\"x\":\"ع\"}", new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(Root, ReqName), "{\"x\":\"ع\"}", new UTF8Encoding(false));
 
-        Assert.Equal("{\"x\":\"ع\"}", IpcFiles.TryReadRequest(path, out var key));
+        using var ipc = Open();
+        Assert.Equal("{\"x\":\"ع\"}", ipc.TryReadRequest(ReqName, out var key));
         Assert.Null(key);
+    }
+
+    [Theory]
+    [InlineData(@"..\secret.json")]
+    [InlineData(@"sub\req.json")]
+    [InlineData("req.json:stream")]
+    [InlineData("..")]
+    [InlineData("req.json.")]
+    [InlineData("")]
+    public void Non_simple_file_names_rejected(string name)
+    {
+        File.WriteAllText(Path.Combine(_base, "secret.json"), "{}");
+
+        using var ipc = Open();
+        Assert.Null(ipc.TryReadRequest(name, out var key));
+        Assert.Equal("elevated.bad_path", key);
+        Assert.False(ipc.TryWriteResponse(name, "{}"));
+    }
+
+    [Fact]
+    public void Request_that_is_a_symlink_is_rejected()
+    {
+        var outside = Path.Combine(_base, "outside.json");
+        File.WriteAllText(outside, "{}");
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(Root, ReqName), outside);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        using var ipc = Open();
+        Assert.Null(ipc.TryReadRequest(ReqName, out var key));
+        Assert.Equal("elevated.bad_path", key);
+    }
+
+    [Fact]
+    public void Ipc_folder_cannot_be_swapped_while_helper_holds_it()
+    {
+        // سيناريو TOCTOU: بعد الفحص يحاول برنامج خبيث نقل المجلد ووضع junction مكانه.
+        using var ipc = Open();
+        var moved = Path.Combine(_base, "NeuroFix", "moved");
+
+        var ex = Record.Exception(() => Directory.Move(Root, moved));
+
+        Assert.True(ex is IOException or UnauthorizedAccessException, ex?.GetType().Name ?? "no exception");
+        Assert.True(Directory.Exists(Root));
+    }
+
+    [Fact]
+    public void Open_rejects_symlinked_ipc_root()
+    {
+        var target = Path.Combine(_base, "target");
+        Directory.CreateDirectory(target);
+        var linkRoot = Path.Combine(_base, "NeuroFix", "ipc-link");
+        try
+        {
+            Directory.CreateSymbolicLink(linkRoot, target);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        Assert.Null(IpcDirectory.TryOpen(linkRoot, _base));
+    }
+
+    [Fact]
+    public void Open_rejects_root_outside_base()
+    {
+        Assert.Null(IpcDirectory.TryOpen(Root, Path.Combine(_base, "other")));
     }
 
     [Fact]

@@ -79,6 +79,66 @@ public static class IpcPaths
         return parent is not null && string.Equals(parent, fullRoot, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// اسم ملف بسيط فقط (يُفتح نسبةً إلى مقبض المجلد): لا فواصل مسار، لا «:»، لا «..»، أحرف ASCII آمنة فقط.
+    /// </summary>
+    public static bool IsSimpleFileName(string? fileName)
+    {
+        if (string.IsNullOrEmpty(fileName) || fileName.Length > 64
+            || fileName is "." or ".." || fileName.EndsWith('.') || fileName.EndsWith(' '))
+        {
+            return false;
+        }
+
+        foreach (var c in fileName)
+        {
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// اسما ملفي الطلب والرد يجب أن يكونا بالضبط <c>&lt;guid&gt;.req.json</c> و<c>&lt;guid&gt;.resp.json</c>
+    /// بنفس الـ Guid (32 حرفاً ست عشرياً صغيراً) — هكذا يكتب التطبيق، وأي اسم آخر (مثل <c>evil.dll</c>) يُرفض.
+    /// </summary>
+    public static bool IsMatchingPair(string requestFileName, string responseFileName)
+    {
+        const string ReqSuffix = ".req.json";
+        const string RespSuffix = ".resp.json";
+        if (requestFileName is null || responseFileName is null
+            || !requestFileName.EndsWith(ReqSuffix, StringComparison.Ordinal)
+            || !responseFileName.EndsWith(RespSuffix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var id = requestFileName[..^ReqSuffix.Length];
+        return IsLowerHexGuid(id)
+            && string.Equals(id, responseFileName[..^RespSuffix.Length], StringComparison.Ordinal);
+    }
+
+    private static bool IsLowerHexGuid(string id)
+    {
+        if (id.Length != 32)
+        {
+            return false;
+        }
+
+        foreach (var c in id)
+        {
+            if (!(c is >= '0' and <= '9' or >= 'a' and <= 'f'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static bool IsDeviceOrUncPath(string path) =>
         path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal);
 }

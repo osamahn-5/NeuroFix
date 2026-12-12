@@ -53,3 +53,25 @@ public class IpcPathsTests
         Assert.Equal(Path.Combine(local, "NeuroFix", "ipc"), IpcPaths.DefaultRoot());
     }
 }
+
+public class IpcFileNameTests
+{
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef.req.json", "0123456789abcdef0123456789abcdef.resp.json")]
+    public void Matching_guid_pair_accepted(string req, string resp)
+    {
+        Assert.True(IpcPaths.IsMatchingPair(req, resp));
+    }
+
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef.req.json", "fedcba9876543210fedcba9876543210.resp.json")]
+    [InlineData("0123456789ABCDEF0123456789ABCDEF.req.json", "0123456789ABCDEF0123456789ABCDEF.resp.json")]
+    [InlineData("req.json", "resp.json")]
+    [InlineData("0123456789abcdef0123456789abcdef.req.json", "evil.dll")]
+    [InlineData("0123456789abcdef0123456789abcdef.resp.json", "0123456789abcdef0123456789abcdef.req.json")]
+    [InlineData("0123456789abcdef0123456789abcde.req.json", "0123456789abcdef0123456789abcde.resp.json")]
+    public void Anything_else_rejected(string req, string resp)
+    {
+        Assert.False(IpcPaths.IsMatchingPair(req, resp));
+    }
+}

@@ -128,4 +128,21 @@ public sealed class StartupDisableBrickTests : IDisposable
         Assert.Equal(ParamType.String, spec.Type);
         Assert.True(FixParameterValidator.Validate(CreateBrick().Parameters, Args("OneDrive (x64)-v2.1")).IsValid);
     }
+
+    [Theory]
+    [InlineData("SecurityHealth")]
+    [InlineData("securityhealthsystray")]
+    [InlineData("Windows Defender")]
+    public async Task Essential_security_items_are_never_disabled_even_from_a_crafted_plan(string name)
+    {
+        // خطة لم تمر عبر PlanBuilder (برنامج خبيث يشغّل المساعد، أو خطة ذكاء اصطناعي): اللبنة نفسها ترفض.
+        _reg.AddRunEntry(name);
+        var brick = CreateBrick();
+
+        var applied = await brick.ApplyAsync(Args(name), CancellationToken.None);
+
+        Assert.False(applied.Succeeded);
+        Assert.Equal(FixErrorKeys.ParamNotAllowed, applied.MessageKey);
+        Assert.Equal(0, _reg.ApprovedValueCount("Run"));
+    }
 }
