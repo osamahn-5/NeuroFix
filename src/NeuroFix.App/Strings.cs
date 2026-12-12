@@ -12,6 +12,20 @@ internal static class Strings
 
     public static string Get(string key) => Loader.GetString(key);
 
+    /// <summary>مثل <see cref="Get"/> لكن يعيد null للمفتاح غير الموجود بدل الانهيار (يستخدمه المحرك).</summary>
+    public static string? TryGet(string key)
+    {
+        try
+        {
+            var value = Loader.GetString(key);
+            return string.IsNullOrEmpty(value) ? null : value;
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>الاتجاه من اليمين لليسار عندما تبدأ لغة الواجهة بـ ar.</summary>
     public static FlowDirection Direction
     {

@@ -1,5 +1,6 @@
 using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Fixes;
+using NeuroFix.Sections.Performance.Fixes;
 
 namespace NeuroFix.Elevated;
 
@@ -13,10 +14,11 @@ public interface IElevatedBrickCatalog
 }
 
 /// <summary>
-/// الكتالوج الفعلي في هذه المرحلة: فارغ، فكل خطة تُرفض (plan.unknown_brick).
-/// تُربط لبنات Task 5 التي تتطلب صلاحيات مدير هنا في Task 7.
+/// الكتالوج الفعلي: لبنات الأداء التي تتطلب صلاحيات مدير فقط (تنظيف مؤقتات النظام، وتعطيل إقلاع HKLM).
+/// أي لبنة لا تتطلب صلاحيات مدير تُستبعد هنا أيضاً (دفاع إضافي فوق فحص <see cref="ElevatedRunner"/>).
 /// </summary>
 public sealed class ElevatedBrickCatalog : IElevatedBrickCatalog
 {
-    public IFixRegistry CreateRegistry() => new FixRegistry([]);
+    public IFixRegistry CreateRegistry() =>
+        new FixRegistry(PerformanceFixCatalog.CreateAdminBricks().Where(b => b.RequiresAdmin));
 }

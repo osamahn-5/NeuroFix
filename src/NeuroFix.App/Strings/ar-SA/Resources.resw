@@ -96,4 +96,98 @@
   <data name="Outcome_Ok" xml:space="preserve"><value>نجح</value></data>
   <data name="Outcome_RolledBack" xml:space="preserve"><value>تراجعنا عنه تلقائياً</value></data>
   <data name="Outcome_Rejected" xml:space="preserve"><value>مرفوض</value></data>
+  <data name="Impact_Critical" xml:space="preserve"><value>حرج</value></data>
+  <data name="Cause_Perf_DiskFull" xml:space="preserve"><value>القرص {0} شبه ممتلئ ({1})</value></data>
+  <data name="Cause_Perf_StartupHeavy" xml:space="preserve"><value>{0} برامج تبدأ مع ويندوز، {1} منها غير أساسية</value></data>
+  <data name="Cause_Perf_PowerSaver" xml:space="preserve"><value>خطة الطاقة «موفّر الطاقة» تحدّ أداء المعالج</value></data>
+  <data name="Cause_Perf_MemoryPressure" xml:space="preserve"><value>الذاكرة مستخدمة بنسبة {0}</value></data>
+  <data name="Cause_Perf_TempLarge" xml:space="preserve"><value>ملفات مؤقتة كثيرة ({0})</value></data>
+  <data name="CauseAction_perf_disk_full" xml:space="preserve"><value>تنظيف الملفات المؤقتة الأقدم من 24 ساعة.</value></data>
+  <data name="CauseAction_perf_startup_heavy" xml:space="preserve"><value>تعطيل البرامج غير الأساسية من بدء التشغيل. يمكن التراجع بضغطة.</value></data>
+  <data name="CauseAction_perf_power_saver" xml:space="preserve"><value>تغيير خطة الطاقة إلى «متوازن». يمكن التراجع بضغطة.</value></data>
+  <data name="CauseAction_perf_memory_pressure" xml:space="preserve"><value>لا يوجد إصلاح تلقائي آمن لهذا بعد. أغلق البرامج الثقيلة التي لا تحتاجها.</value></data>
+  <data name="CauseAction_perf_temp_large" xml:space="preserve"><value>تنظيف الملفات المؤقتة الأقدم من 24 ساعة.</value></data>
+  <data name="CauseAction_Generic" xml:space="preserve"><value>راجع خطة الإصلاح المقترحة.</value></data>
+  <data name="CauseIfFixed_perf_disk_full" xml:space="preserve"><value>نقيس المساحة الحرة قبل التنفيذ وبعده ونعرض الفرق الحقيقي.</value></data>
+  <data name="CauseIfFixed_perf_startup_heavy" xml:space="preserve"><value>نتوقع إقلاعاً أسرع، وقياس زمن الإقلاع يأتي في تحديث قادم.</value></data>
+  <data name="CauseIfFixed_perf_power_saver" xml:space="preserve"><value>يعود المعالج للعمل بسرعته المعتادة بدل الحد الأدنى.</value></data>
+  <data name="CauseIfFixed_perf_temp_large" xml:space="preserve"><value>نقيس المساحة الحرة قبل التنفيذ وبعده ونعرض الفرق الحقيقي.</value></data>
+  <data name="Caption_CpuAvg" xml:space="preserve"><value>متوسط 3 عينات</value></data>
+  <data name="Caption_MemoryOf" xml:space="preserve"><value>{0} من {1}</value></data>
+  <data name="Caption_DiskFree" xml:space="preserve"><value>متبقٍ {0} من {1}</value></data>
+  <data name="Caption_BootLater" xml:space="preserve"><value>قياس زمن الإقلاع يأتي في تحديث قادم</value></data>
+  <data name="Caption_Measured" xml:space="preserve"><value>{0} · {1} · وسيط 3 قياسات</value></data>
+  <data name="Caption_DryRun" xml:space="preserve"><value>لم نقس «بعد» لأن شيئاً لم يتغيّر.</value></data>
+  <data name="Issue_Temp" xml:space="preserve"><value>ملفات مؤقتة: {0} (نحذف منها الأقدم من 24 ساعة فقط)</value></data>
+  <data name="Issue_Startup" xml:space="preserve"><value>{0} برامج غير أساسية في بدء التشغيل</value></data>
+  <data name="Issue_PowerSaver" xml:space="preserve"><value>خطة الطاقة «موفّر الطاقة» تحدّ أداء المعالج</value></data>
+  <data name="Plan_Engine_Title" xml:space="preserve"><value>خطة إصلاح مقترحة</value></data>
+  <data name="Plan_Engine_Subtitle" xml:space="preserve"><value>أعدّها المحرك من نتائج الفحص الحقيقية · {0} خطوات</value></data>
+  <data name="Plan_Engine_Empty" xml:space="preserve"><value>لا توجد إصلاحات مقترحة الآن</value></data>
+  <data name="Plan_Engine_EmptySubtitle" xml:space="preserve"><value>لم نجد ما يحتاج إصلاحاً من مكتبة الإصلاحات الآمنة.</value></data>
+  <data name="Step_CleanTemp" xml:space="preserve"><value>تنظيف ملفاتك المؤقتة</value></data>
+  <data name="Step_CleanWindowsTemp" xml:space="preserve"><value>تنظيف ملفات ويندوز المؤقتة</value></data>
+  <data name="Step_CleanUpdateCache" xml:space="preserve"><value>تنظيف ذاكرة التحديثات القديمة</value></data>
+  <data name="Step_DisableStartup" xml:space="preserve"><value>تعطيل «{0}» من بدء التشغيل</value></data>
+  <data name="Step_PowerBalanced" xml:space="preserve"><value>تغيير خطة الطاقة إلى «متوازن»</value></data>
+  <data name="Step_PowerHigh" xml:space="preserve"><value>تغيير خطة الطاقة إلى «أداء عالٍ»</value></data>
+  <data name="Step_Unknown" xml:space="preserve"><value>إجراء غير معروف ({0})</value></data>
+  <data name="Step_PlanRejected" xml:space="preserve"><value>خطة مرفوضة</value></data>
+  <data name="Step_WithOutcome" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="StepDetail_Clean" xml:space="preserve"><value>يحذف فقط الملفات الأقدم من 24 ساعة. لا يلمس ملفاتك الشخصية، ولا يمكن التراجع عنه.</value></data>
+  <data name="StepDetail_DisableStartup" xml:space="preserve"><value>يبقى البرنامج مثبّتاً وتفتحه متى شئت. يمكن التراجع.</value></data>
+  <data name="StepDetail_Power" xml:space="preserve"><value>يرفع أداء المعالج. قد يقلّ عمر البطارية قليلاً في اللابتوب. يمكن التراجع.</value></data>
+  <data name="Result_Engine_Ok" xml:space="preserve"><value>تم تنفيذ الخطة</value></data>
+  <data name="Result_Engine_Partial" xml:space="preserve"><value>نُفّذ جزء من الخطة</value></data>
+  <data name="Result_Engine_None" xml:space="preserve"><value>لم يتغيّر شيء على جهازك</value></data>
+  <data name="Result_Engine_AutoRolledBack" xml:space="preserve"><value>ساءت القياسات بوضوح فتراجعنا عن التغييرات</value></data>
+  <data name="Result_Engine_Subtitle" xml:space="preserve"><value>{0} من {1} خطوات · الأرقام أدناه مقاسة فعلاً على جهازك</value></data>
+  <data name="Result_Engine_DryTitle" xml:space="preserve"><value>تجربة جافة: لم يتغيّر شيء على جهازك</value></data>
+  <data name="Result_Engine_DrySubtitle" xml:space="preserve"><value>هذا ما كان سيحدث لو نفّذنا الخطة · {0} خطوات</value></data>
+  <data name="Result_Engine_NothingTitle" xml:space="preserve"><value>لا يوجد ما ننفّذه</value></data>
+  <data name="Result_Engine_NothingSubtitle" xml:space="preserve"><value>لم يقترح المحرك أي إصلاح في آخر فحص.</value></data>
+  <data name="Verdict_Improved" xml:space="preserve"><value>تحسّن</value></data>
+  <data name="Verdict_NoChange" xml:space="preserve"><value>دون تغيّر يُذكر</value></data>
+  <data name="Verdict_Worse" xml:space="preserve"><value>ساء</value></data>
+  <data name="Verdict_Inconclusive" xml:space="preserve"><value>القياسات غير كافية للحكم</value></data>
+  <data name="Outcome_Failed" xml:space="preserve"><value>فشل</value></data>
+  <data name="Outcome_Skipped" xml:space="preserve"><value>لم يُنفَّذ</value></data>
+  <data name="Undo_AdminLater" xml:space="preserve"><value>التراجع عن خطوات المدير من التطبيق يأتي في تحديث قادم. يمكنك إعادة تفعيل البرنامج من «مدير المهام» ← بدء التشغيل.</value></data>
+  <data name="Msg_Generic" xml:space="preserve"><value>رمز النتيجة: {0}</value></data>
+  <data name="Msg_fix_perf_cleaned" xml:space="preserve"><value>تم التنظيف</value></data>
+  <data name="Msg_fix_perf_startup_disabled" xml:space="preserve"><value>تم التعطيل</value></data>
+  <data name="Msg_fix_perf_startup_restored" xml:space="preserve"><value>أُعيد كما كان</value></data>
+  <data name="Msg_fix_perf_power_plan_set" xml:space="preserve"><value>تم تغيير خطة الطاقة</value></data>
+  <data name="Msg_fix_perf_power_plan_restored" xml:space="preserve"><value>أُعيدت خطة الطاقة السابقة</value></data>
+  <data name="Msg_fix_target_not_found" xml:space="preserve"><value>العنصر غير موجود؛ لم يتغيّر شيء</value></data>
+  <data name="Msg_fix_snapshot_invalid" xml:space="preserve"><value>اللقطة غير صالحة؛ لم يتغيّر شيء</value></data>
+  <data name="Msg_fix_unsupported_state" xml:space="preserve"><value>حالة غير متوقعة؛ لم يتغيّر شيء</value></data>
+  <data name="Msg_fix_system_error" xml:space="preserve"><value>رفض النظام العملية</value></data>
+  <data name="Msg_fix_not_reversible" xml:space="preserve"><value>لا يمكن التراجع عنه</value></data>
+  <data name="Msg_exec_exception" xml:space="preserve"><value>خطأ غير متوقع؛ تراجعنا عن الخطوات السابقة</value></data>
+  <data name="Msg_exec_cancelled" xml:space="preserve"><value>أُلغي</value></data>
+  <data name="Msg_exec_skipped_after_failure" xml:space="preserve"><value>لم يُنفَّذ لأن خطوة سابقة فشلت</value></data>
+  <data name="Msg_exec_rollback_failed" xml:space="preserve"><value>فشل التراجع</value></data>
+  <data name="Msg_exec_nothing_to_rollback" xml:space="preserve"><value>لا يوجد ما نتراجع عنه</value></data>
+  <data name="Msg_exec_snapshot_invalid" xml:space="preserve"><value>اللقطة المحفوظة غير صالحة</value></data>
+  <data name="Msg_param_unknown" xml:space="preserve"><value>معامل غير معروف</value></data>
+  <data name="Msg_param_missing" xml:space="preserve"><value>معامل ناقص</value></data>
+  <data name="Msg_param_type" xml:space="preserve"><value>نوع معامل خاطئ</value></data>
+  <data name="Msg_param_not_allowed" xml:space="preserve"><value>قيمة غير مسموحة</value></data>
+  <data name="Msg_param_pattern" xml:space="preserve"><value>قيمة بصيغة غير مقبولة</value></data>
+  <data name="Msg_param_too_long" xml:space="preserve"><value>قيمة طويلة جداً</value></data>
+  <data name="Msg_param_forbidden_chars" xml:space="preserve"><value>قيمة فيها أحرف ممنوعة</value></data>
+  <data name="Msg_plan_empty" xml:space="preserve"><value>خطة فارغة</value></data>
+  <data name="Msg_plan_too_many_steps" xml:space="preserve"><value>خطوات كثيرة جداً</value></data>
+  <data name="Msg_plan_unknown_brick" xml:space="preserve"><value>ليست في مكتبة الإصلاحات الآمنة</value></data>
+  <data name="Msg_elevated_cancelled" xml:space="preserve"><value>لم تُمنح صلاحية المدير (أُلغيت نافذة ويندوز)</value></data>
+  <data name="Msg_elevated_no_response" xml:space="preserve"><value>لم يصل رد من المساعد</value></data>
+  <data name="Msg_elevated_helper_missing" xml:space="preserve"><value>ملف المساعد غير موجود بجانب التطبيق</value></data>
+  <data name="Msg_elevated_launch_failed" xml:space="preserve"><value>تعذّر تشغيل المساعد</value></data>
+  <data name="Msg_elevated_bad_response" xml:space="preserve"><value>رد المساعد غير صالح</value></data>
+  <data name="Msg_elevated_bad_request" xml:space="preserve"><value>طلب غير صالح</value></data>
+  <data name="Msg_elevated_bad_path" xml:space="preserve"><value>مسار غير مسموح</value></data>
+  <data name="Msg_elevated_too_large" xml:space="preserve"><value>طلب كبير جداً</value></data>
+  <data name="Msg_elevated_not_admin_step" xml:space="preserve"><value>خطوة لا تحتاج صلاحيات مدير</value></data>
+  <data name="Msg_elevated_audit_unavailable" xml:space="preserve"><value>سجل التدقيق غير متاح؛ لم يُنفَّذ شيء</value></data>
 </root>

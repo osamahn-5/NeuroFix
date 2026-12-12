@@ -8,11 +8,14 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- الأنواع العامة مطلوبة لمشروع الاختبار (الواجهات المعلنة في الخطة public) -->
     <NoWarn>$(NoWarn);CA1515</NoWarn>
+    <!-- التطبيق يبنيه ذاتي الاحتواء لـ win-x64 لينسخه بجانبه؛ هذا يجعل الاستعادة تشمل تلك المنصة -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="NeuroFix.Elevated.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NeuroFix.Core\NeuroFix.Core.csproj" />
+    <ProjectReference Include="..\NeuroFix.Sections.Performance\NeuroFix.Sections.Performance.csproj" />
   </ItemGroup>
 </Project>

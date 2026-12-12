@@ -21,7 +21,7 @@ public sealed partial class LogPage : Page
         InitializeComponent();
 
         TitleText.Text = Strings.Get("Nav_Log");
-        SubtitleText.Text = Strings.Get("Log_Subtitle") + " · " + Strings.Get("Common_DemoData");
+        SubtitleText.Text = Strings.Get("Log_Subtitle") + AppServices.DemoSuffix;
         BuildChips();
 
         Loaded += OnLoaded;
@@ -133,10 +133,40 @@ public sealed partial class LogPage : Page
             pill.HorizontalAlignment = HorizontalAlignment.Left;
             AddCell(line, 3, pill, last);
 
-            UIElement undo = row.CanUndo
-                ? new Button { Content = Strings.Get("Common_Undo"), Style = UiKit.Sty("NeuroRowButtonStyle") }
-                : new Border();
+            UIElement undo = new Border();
+            if (row.CanUndo || row.UndoNeedsAdmin)
+            {
+                var button = new Button
+                {
+                    Content = Strings.Get("Common_Undo"),
+                    Style = UiKit.Sty("NeuroRowButtonStyle"),
+                    Tag = row.PlanId,
+                    IsEnabled = row.CanUndo,
+                };
+                if (row.UndoNeedsAdmin)
+                {
+                    // التراجع عن خطوات المدير غير متاح من التطبيق في هذه المرحلة.
+                    ToolTipService.SetToolTip(button, Strings.Get("Undo_AdminLater"));
+                }
+                else
+                {
+                    button.Click += OnUndoClick;
+                }
+
+                undo = button;
+            }
+
             AddCell(line, 4, undo, last);
+        }
+    }
+
+    private async void OnUndoClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string planId } button && AppServices.Data is IEngineActions engine)
+        {
+            button.IsEnabled = false;
+            await engine.UndoPlanAsync(planId, CancellationToken.None);
+            await LoadAsync();
         }
     }
 

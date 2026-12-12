@@ -11,7 +11,7 @@ public sealed partial class PerformancePage : Page
         InitializeComponent();
 
         TitleText.Text = Strings.Get("Nav_Performance");
-        SubtitleText.Text = Strings.Get("Perf_Subtitle") + " · " + Strings.Get("Common_DemoData");
+        SubtitleText.Text = Strings.Get("Perf_Subtitle") + AppServices.DemoSuffix;
         RescanButton.Content = Strings.Get("Perf_Rescan");
         AnalysisTitle.Text = Strings.Get("Perf_Analysis");
         IssuesTitle.Text = Strings.Get("Perf_Issues");
@@ -164,7 +164,11 @@ public sealed partial class PerformancePage : Page
         return grid;
     }
 
-    private async void OnRescanClick(object sender, RoutedEventArgs e) => await LoadAsync();
+    private async void OnRescanClick(object sender, RoutedEventArgs e)
+    {
+        (AppServices.Data as IEngineActions)?.InvalidateScan();
+        await LoadAsync();
+    }
 
     private async void OnFixClick(object sender, RoutedEventArgs e) => await PlanFlow.RunAsync(XamlRoot);
 }
