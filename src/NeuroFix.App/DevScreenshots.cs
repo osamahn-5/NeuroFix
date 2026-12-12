@@ -49,8 +49,12 @@ internal static class DevScreenshots
                 frame.Navigated += Handler;
                 try
                 {
-                    nav.SelectedItem = nav.MenuItems[index - 1];
-                    await navigated.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                    var target = nav.MenuItems[index - 1];
+                    if (!ReferenceEquals(nav.SelectedItem, target))
+                    {
+                        nav.SelectedItem = target;
+                        await navigated.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                    }
                 }
                 finally
                 {
