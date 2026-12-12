@@ -88,10 +88,10 @@ public sealed class ElevatedRunner
         }
 
         var steps = await ExecuteAsync(plan, bricks, ct).ConfigureAwait(false);
-        return new ElevationResponse(request.RequestId, true, null, steps);
+        return new ElevationResponse(request.RequestId, true, null, Array.AsReadOnly(steps));
     }
 
-    private async Task<IReadOnlyList<ElevationStepResult>> ExecuteAsync(
+    private async Task<ElevationStepResult[]> ExecuteAsync(
         FixPlan plan,
         IFixBrick[] bricks,
         CancellationToken ct)
@@ -125,7 +125,7 @@ public sealed class ElevatedRunner
 
         if (failedAt < 0)
         {
-            return results.AsReadOnly();
+            return results.ToArray();
         }
 
         // 3) تراجع عن الخطوات الناجحة السابقة بالترتيب العكسي. لا يُلغى التراجع حتى لو أُلغيت العملية.
@@ -147,7 +147,7 @@ public sealed class ElevatedRunner
             results.Add(new ElevationStepResult(k, brick.Id, AuditOutcome.Skipped, ElevatedErrorKeys.StepNotRun, null));
         }
 
-        return results.AsReadOnly();
+        return results.ToArray();
     }
 
 #pragma warning disable CA1031 // أي استثناء من لبنة = فشل الخطوة؛ لا يجوز أن يترك المساعد الجهاز نصف معدّل.
