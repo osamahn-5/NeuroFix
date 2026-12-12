@@ -26,6 +26,10 @@ public sealed partial class MainWindow : Window
         RootNav.SelectedItem = RootNav.MenuItems[0];
     }
 
+    internal NavigationView NavigationRoot => RootNav;
+
+    internal Frame PageFrame => ContentFrame;
+
     private void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (args.SelectedItem is not NavigationViewItem { Tag: NavItem nav })

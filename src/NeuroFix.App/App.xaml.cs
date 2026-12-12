@@ -15,7 +15,14 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _window = new MainWindow();
-        _window.Activate();
+        var window = new MainWindow();
+        _window = window;
+        window.Activate();
+
+        var shotsDir = DevScreenshots.TryGetOutputDir();
+        if (shotsDir is not null)
+        {
+            window.DispatcherQueue.TryEnqueue(async () => await DevScreenshots.RunAsync(window, shotsDir));
+        }
     }
 }
