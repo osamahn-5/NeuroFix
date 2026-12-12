@@ -57,6 +57,19 @@ public class RuleLoaderTests
     }
 
     [Fact]
+    public void Root_array_and_pascal_case_enums_accepted()
+    {
+        var json = "[" + Good.Replace("\"performance\"", "\"Performance\"", StringComparison.Ordinal)
+            .Replace("\"high\"", "\"High\"", StringComparison.Ordinal)
+            .Replace("\"gte\"", "\"Gte\"", StringComparison.Ordinal) + "]";
+
+        var rule = Assert.Single(RuleLoader.Load(json));
+
+        Assert.Equal(Severity.High, rule.Impact);
+        Assert.Equal(Op.Gte, rule.Conditions[0].Op);
+    }
+
+    [Fact]
     public void Duplicate_ids_keep_first()
     {
         var rules = RuleLoader.Load("{\"rules\":[" + Good + "," + Good.Replace("0.6", "0.9", StringComparison.Ordinal) + "]}");

@@ -18,6 +18,7 @@
 //   ]
 // }
 //
+// الجذر قد يكون مصفوفة قواعد مباشرة [ {...}, {...} ] أو كائناً {"rules":[...]}؛ التعدادات غير حساسة لحالة الأحرف (High أو high).
 // op: gt|gte|lt|lte|eq|exists. "value" نص (الأرقام تُقبل أيضاً وتُحوَّل لنص)؛ يُهمل مع exists.
 // الشروط ذات نفس evidenceKind تُقيَّم على دليل واحد (الأفضل مطابقة)، فلا يختلط قرص بآخر.
 // قاعدة معطوبة (حقل ناقص، تعداد مجهول، وزن خارج 0..1، لا شروط...) تُتجاهل وحدها؛ JSON معطوب كلياً = قائمة فارغة.
@@ -42,9 +43,18 @@ public static class RuleLoader
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("rules", out var rulesEl)
-                || rulesEl.ValueKind != JsonValueKind.Array)
+            JsonElement rulesEl;
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                rulesEl = root;
+            }
+            else if (root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("rules", out var inner)
+                && inner.ValueKind == JsonValueKind.Array)
+            {
+                rulesEl = inner;
+            }
+            else
             {
                 return [];
             }
