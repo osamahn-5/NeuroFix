@@ -89,6 +89,9 @@ export async function admin(path: string, init: RequestInit = {}, envOver: Parti
   return call(path, { ...init, headers }, envOver);
 }
 
+/** كتابة من اللوحة كما يرسلها المتصفح: JSON + نفس المصدر. */
+export const JSON_WRITE = { "content-type": "application/json", "Sec-Fetch-Site": "same-origin", Origin: "https://neurofix.test" } as const;
+
 let ipSeq = 0;
 /** كل تسجيل من عنوان اختبار مختلف كي لا يصطدم بحدّ /v1/install (له اختباره الخاص). */
 export async function newInstall(): Promise<{ installId: string; token: string }> {
@@ -128,5 +131,6 @@ export async function uploadPack(signer: Signer, text: string, sig?: string, que
   const form = new FormData();
   form.set("pack", new Blob([text], { type: "application/json" }), "pack.json");
   form.set("sig", sig ?? (await signer.sign(text)));
-  return admin(`/admin/packs${query}`, { method: "POST", body: form }, { TRUSTED_PUBLIC_KEYS: JSON.stringify({ [signer.keyId]: signer.spkiB64 }) });
+  // multipart يتطلب دليلاً على المصدر نفسه (حماية CSRF)، كما يرسله المتصفح من اللوحة.
+  return admin(`/admin/packs${query}`, { method: "POST", body: form, headers: { "Sec-Fetch-Site": "same-origin" } }, { TRUSTED_PUBLIC_KEYS: JSON.stringify({ [signer.keyId]: signer.spkiB64 }) });
 }

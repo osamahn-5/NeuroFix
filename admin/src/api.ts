@@ -115,7 +115,8 @@ export function createHttpApi(base = "", fetchImpl: typeof fetch = fetch): Admin
     },
     activatePack: async (version) => {
       if (!Number.isInteger(version) || version < 1) throw new ApiError(400, "رقم إصدار غير صالح");
-      await call("POST", `/admin/packs/${version}/activate`);
+      // السيرفر يشترط Content-Type: application/json على كل كتابة (حماية CSRF).
+      await call("POST", `/admin/packs/${version}/activate`, "{}", json);
     },
     audit: async () => fromWireAudit(await call<WireAudit>("GET", "/admin/audit")),
     byBrick: async () => fromWireByBrick(await call<WireByBrick>("GET", "/admin/telemetry/by-brick")),

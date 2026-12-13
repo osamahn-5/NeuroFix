@@ -5,6 +5,9 @@
   "name": "neurofix-server",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-22",
+  // أصل لوحة المطوّر (ليس سرّاً): تُرفض كل كتابة /admin بترويسة Origin مختلفة (حماية CSRF).
+  // placeholder — يُضبط عند النشر على النطاق الفعلي للّوحة.
+  "vars": { "ADMIN_ORIGIN": "https://admin.neurofix.invalid" },
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "d1_databases": [
     {

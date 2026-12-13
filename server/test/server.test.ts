@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { accessJwt, admin, call, makeSigner, mockAccessCerts, newInstall, packText, postEvents, postTelemetry, uploadPack, validEvent } from "./helpers";
+import { accessJwt, admin, call, JSON_WRITE, makeSigner, mockAccessCerts, newInstall, packText, postEvents, postTelemetry, uploadPack, validEvent } from "./helpers";
 
 beforeAll(async () => {
   await mockAccessCerts();
@@ -99,9 +99,9 @@ describe("packs", () => {
     expect(((await sg.json()) as { keyId: string }).keyId).toBe(s.keyId);
     // لا تفعيل لإصدار أقدم من النشط
     await uploadPack(s, packText(21));
-    expect((await admin("/admin/packs/21/activate", { method: "POST" })).status).toBe(200);
-    expect((await admin("/admin/packs/20/activate", { method: "POST" })).status).toBe(409);
-    expect((await admin("/admin/packs/999/activate", { method: "POST" })).status).toBe(404);
+    expect((await admin("/admin/packs/21/activate", { method: "POST", headers: JSON_WRITE, body: "{}" })).status).toBe(200);
+    expect((await admin("/admin/packs/20/activate", { method: "POST", headers: JSON_WRITE, body: "{}" })).status).toBe(409);
+    expect((await admin("/admin/packs/999/activate", { method: "POST", headers: JSON_WRITE, body: "{}" })).status).toBe(404);
     expect(((await (await call("/v1/pack/latest")).json()) as { version: number }).version).toBe(21);
   });
 });
@@ -122,7 +122,7 @@ describe("flags + audit + overview", () => {
     const audit = (await (await admin("/admin/audit")).json()) as { entries: { actor: string; action: string }[] };
     expect(audit.entries.some((e) => e.action === "flags.update" && e.actor === "dev@example.com")).toBe(true);
     // تعديل غير صالح يُرفض ولا يُكتب
-    const bad = await admin("/admin/flags", { method: "POST", body: JSON.stringify({ evil: 1 }) });
+    const bad = await admin("/admin/flags", { method: "POST", headers: JSON_WRITE, body: JSON.stringify({ evil: 1 }) });
     expect(bad.status).toBe(400);
   });
 
@@ -164,5 +164,55 @@ describe("flags + audit + overview", () => {
     expect(big).toMatchObject({ n: 5, devices: 5, success: 5 });
     expect(b.rows.find((r) => r.kind === "brick" && r.windowsBuild === "other")).toMatchObject({ n: 9, devices: 5 });
     expect(b.rows.every((r) => r.devices >= 5)).toBe(true);
+  });
+});
+
+describe("admin CSRF", () => {
+  const flagsBody = JSON.stringify({ suspended: { brickIds: [], recipeIds: [] }, flags: {} });
+  const post = (headers: Record<string, string>, body: BodyInit = flagsBody, path = "/admin/flags") => admin(path, { method: "POST", headers, body });
+
+  it("admin_write_requires_json_content_type", async () => {
+    expect((await post({})).status).toBe(415);
+    expect((await post({ "content-type": "text/plain" })).status).toBe(415);
+    expect((await post({ "content-type": "application/x-www-form-urlencoded" })).status).toBe(415);
+    // multipart مسموح فقط لرفع الحزم، لا للأعلام
+    const form = new FormData();
+    form.set("x", "1");
+    expect((await admin("/admin/flags", { method: "POST", body: form, headers: { "Sec-Fetch-Site": "same-origin" } })).status).toBe(415);
+    expect((await post({ "content-type": "application/json; charset=utf-8" })).status).toBe(200);
+  });
+
+  it("admin_write_rejects_cross_site_and_foreign_origin", async () => {
+    const j = { "content-type": "application/json" };
+    expect((await post({ ...j, "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
+    expect((await post({ ...j, "Sec-Fetch-Site": "same-site" })).status).toBe(403);
+    expect((await post({ ...j, Origin: "https://evil.example" })).status).toBe(403);
+    expect((await post({ ...j, Origin: "null" })).status).toBe(403);
+    expect((await post({ ...j, "Sec-Fetch-Site": "same-origin", Origin: "https://evil.example" })).status).toBe(403);
+    // Origin بلا ADMIN_ORIGIN مضبوط = رفض (فشل آمن)
+    expect((await admin("/admin/flags", { method: "POST", headers: { ...j, Origin: "https://neurofix.test" }, body: flagsBody }, { ADMIN_ORIGIN: "" })).status).toBe(403);
+    expect((await admin("/admin/packs/1/activate", { method: "POST", headers: { ...j, "Sec-Fetch-Site": "cross-site" }, body: "{}" })).status).toBe(403);
+    expect((await post(JSON_WRITE)).status).toBe(200);
+    // القراءة لا تتأثر
+    expect((await admin("/admin/flags", { headers: { "Sec-Fetch-Site": "cross-site" } })).status).toBe(200);
+  });
+
+  it("pack_upload_multipart_requires_same_origin_proof", async () => {
+    const s = await makeSigner();
+    const text = packText(700);
+    const keys = { TRUSTED_PUBLIC_KEYS: JSON.stringify({ [s.keyId]: s.spkiB64 }) };
+    const form = async () => {
+      const f = new FormData();
+      f.set("pack", new Blob([text], { type: "application/json" }), "pack.json");
+      f.set("sig", await s.sign(text));
+      return f;
+    };
+    // نموذج HTML من موقع آخر: multipart بلا دليل على المصدر، أو بمصدر غريب
+    expect((await admin("/admin/packs", { method: "POST", body: await form() }, keys)).status).toBe(403);
+    expect((await admin("/admin/packs", { method: "POST", body: await form(), headers: { "Sec-Fetch-Site": "cross-site" } }, keys)).status).toBe(403);
+    expect((await admin("/admin/packs", { method: "POST", body: await form(), headers: { Origin: "https://evil.example" } }, keys)).status).toBe(403);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM packs WHERE version = 700").first<{ n: number }>())?.n).toBe(0);
+    // من اللوحة نفسها (Origin مطابق فقط يكفي)
+    expect((await admin("/admin/packs", { method: "POST", body: await form(), headers: { Origin: "https://neurofix.test" } }, keys)).status).toBe(201);
   });
 });

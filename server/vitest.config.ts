@@ -16,6 +16,7 @@ export default defineConfig(async () => {
             ACCESS_AUD: "test-aud",
             ACCESS_TEAM_DOMAIN: "test.cloudflareaccess.com",
             TRUSTED_PUBLIC_KEYS: "{}",
+            ADMIN_ORIGIN: "https://neurofix.test",
           },
         },
       }),

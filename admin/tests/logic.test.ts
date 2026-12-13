@@ -84,7 +84,7 @@ describe("اتجاه النسب في RTL", () => {
 
 /** سيرفر وهمي يعيد الأشكال كما في server/src/index.ts حرفياً. */
 function fakeServer() {
-  const calls: { method: string; url: string; body?: BodyInit | null }[] = [];
+  const calls: { method: string; url: string; body?: BodyInit | null; headers?: HeadersInit }[] = [];
   const wire: Record<string, unknown> = {
     "GET /admin/overview": {
       k: 5,
@@ -112,7 +112,7 @@ function fakeServer() {
   };
   const f = (async (url: string, init: RequestInit) => {
     const key = `${init.method} ${url}`;
-    calls.push({ method: init.method ?? "GET", url, body: init.body });
+    calls.push({ method: init.method ?? "GET", url, body: init.body, headers: init.headers });
     if (!(key in wire)) return new Response("not found", { status: 404 });
     return Response.json(wire[key], { status: key === "POST /admin/packs" ? 201 : 200 });
   }) as unknown as typeof fetch;
@@ -162,5 +162,13 @@ describe("مطابقة ردود السيرفر", () => {
     expect(form.has("sig")).toBe(true);
     expect(await (form.get("pack") as Blob).text()).toBe(pack);
     expect(await (form.get("sig") as Blob).text()).toBe(sig);
+  });
+
+  it("التفعيل يرسل JSON (السيرفر يرفض الكتابة بلا application/json — حماية CSRF)", async () => {
+    const { api, calls } = fakeServer();
+    await api.activatePack(4);
+    expect(calls[0]!.url).toBe("/admin/packs/4/activate");
+    expect(new Headers(calls[0]!.headers).get("Content-Type")).toBe("application/json");
+    expect(calls[0]!.body).toBe("{}");
   });
 });

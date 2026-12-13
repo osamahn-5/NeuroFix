@@ -121,6 +121,39 @@ app.use("/admin/*", async (c, next) => {
   await next();
 });
 
+/**
+ * حماية CSRF لكل كتابة في /admin (الكوكي من Access يُرسل تلقائياً مع أي طلب من المتصفح):
+ * - Sec-Fetch-Site إن وُجدت يجب أن تكون same-origin.
+ * - Origin إن وُجدت يجب أن تطابق ADMIN_ORIGIN حرفياً (إن لم يُضبط ADMIN_ORIGIN تُرفض كل Origin).
+ * - Content-Type يجب أن يكون application/json (لا يمكن لنموذج HTML إرساله بلا preflight).
+ *   الاستثناء الوحيد: رفع الحزم multipart، وعندها نشترط دليلاً إيجابياً على المصدر نفسه
+ *   (Sec-Fetch-Site: same-origin أو Origin مطابق)، لأن multipart «طلب بسيط» يرسله أي نموذج.
+ */
+export function adminWriteRejection(headers: Headers, adminOrigin: string | undefined, allowMultipart: boolean): string | null {
+  const site = headers.get("sec-fetch-site");
+  const origin = headers.get("origin");
+  const expected = (adminOrigin ?? "").trim();
+  if (site !== null && site !== "same-origin") return "cross_site";
+  if (origin !== null && (expected === "" || origin !== expected)) return "bad_origin";
+  const ctype = (headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+  if (ctype === "application/json") return null;
+  if (allowMultipart && ctype === "multipart/form-data") {
+    const sameOrigin = site === "same-origin" || (origin !== null && expected !== "" && origin === expected);
+    return sameOrigin ? null : "origin_required";
+  }
+  return "unsupported_content_type";
+}
+
+app.use("/admin/*", async (c, next) => {
+  const m = c.req.method;
+  if (m === "GET" || m === "HEAD" || m === "OPTIONS") return next();
+  const allowMultipart = m === "POST" && new URL(c.req.url).pathname === "/admin/packs";
+  const why = adminWriteRejection(c.req.raw.headers, c.env.ADMIN_ORIGIN, allowMultipart);
+  if (why === "unsupported_content_type") return c.json({ error: why }, 415);
+  if (why) return c.json({ error: why }, 403);
+  await next();
+});
+
 async function audit(env: Env, actor: string, action: string, details: unknown): Promise<void> {
   await env.DB.prepare("INSERT INTO audit_log (at, actor_email, action, details_json) VALUES (?, ?, ?, ?)")
     .bind(new Date().toISOString(), actor, action, JSON.stringify(details))
