@@ -1,0 +1,150 @@
+using System.Text;
+using NeuroFix.Core.Diagnosis;
+using NeuroFix.Core.Knowledge;
+
+namespace NeuroFix.Core.Tests.Knowledge;
+
+public sealed class KnowledgeStoreTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nf-store-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir))
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Empty_directory_uses_baseline()
+    {
+        using var signer = new TestSigner();
+        var store = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+
+        Assert.Same(BaselinePack.Load(), store.Current);
+    }
+
+    [Fact]
+    public void Install_persists_and_survives_restart()
+    {
+        using var signer = new TestSigner();
+        var store = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        var pack = PackJson.Make(version: 5, suspendedBrick: "perf.clean_temp");
+
+        var result = store.TryInstall(pack, signer.Sign(pack));
+
+        Assert.True(result.Ok);
+        Assert.Equal(5, store.Current.Version);
+        Assert.Equal(["perf.clean_temp"], ((ISuspensionSource)store).Current.BrickIds);
+
+        var reopened = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        Assert.Equal(5, reopened.Current.Version);
+    }
+
+    [Fact]
+    public void Rejected_pack_keeps_current()
+    {
+        using var signer = new TestSigner();
+        using var attacker = new TestSigner();
+        var store = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        var v5 = PackJson.Make(version: 5);
+        Assert.True(store.TryInstall(v5, signer.Sign(v5)).Ok);
+
+        var v4 = PackJson.Make(version: 4);
+        Assert.Equal(PackRejectReason.OlderVersion, store.TryInstall(v4, signer.Sign(v4)).Reason);
+
+        var evil = PackJson.Make(version: 99);
+        Assert.Equal(PackRejectReason.UnknownKey, store.TryInstall(evil, attacker.Sign(evil)).Reason);
+
+        Assert.Equal(PackRejectReason.Malformed, store.TryInstall(null!, null!).Reason);
+        Assert.Equal(5, store.Current.Version);
+        Assert.Equal(5, new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion).Current.Version);
+    }
+
+    [Fact]
+    public void Store_falls_back_to_previous_then_baseline()
+    {
+        using var signer = new TestSigner();
+        var store = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        var v5 = PackJson.Make(version: 5);
+        var v6 = PackJson.Make(version: 6);
+        Assert.True(store.TryInstall(v5, signer.Sign(v5)).Ok);
+        Assert.True(store.TryInstall(v6, signer.Sign(v6)).Ok);
+        Assert.Equal(6, store.Current.Version);
+
+        // العبث بالحالية على القرص (بايت واحد) ← الرجوع للسابقة.
+        var currentPath = Path.Combine(_dir, "current.pack.json");
+        var bytes = File.ReadAllBytes(currentPath);
+        bytes[10] ^= 0x01;
+        File.WriteAllBytes(currentPath, bytes);
+        Assert.Equal(5, new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion).Current.Version);
+
+        // إفساد السابقة أيضاً ← الرجوع للمضمّنة دون استثناء.
+        File.WriteAllText(Path.Combine(_dir, "previous.pack.sig"), "{broken", Encoding.UTF8);
+        var fallback = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        Assert.Same(BaselinePack.Load(), fallback.Current);
+
+        // مفتاح أُزيل من قائمة الثقة ← الحزم الموقّعة به على القرص لا تُقبل بعد الآن.
+        using var other = new TestSigner();
+        File.WriteAllBytes(currentPath, v6);
+        File.WriteAllText(Path.Combine(_dir, "current.pack.sig"), signer.Sign(v6), Encoding.UTF8);
+        Assert.Same(BaselinePack.Load(), new KnowledgeStore(_dir, [other.Trusted], PackJson.AppVersion).Current);
+    }
+
+    [Fact]
+    public void Disk_pack_not_newer_than_baseline_is_ignored()
+    {
+        using var signer = new TestSigner();
+        var baselineVersion = BaselinePack.Load().Version;
+        var old = PackJson.Make(version: baselineVersion);
+        Directory.CreateDirectory(_dir);
+        File.WriteAllBytes(Path.Combine(_dir, "current.pack.json"), old);
+        File.WriteAllText(Path.Combine(_dir, "current.pack.sig"), signer.Sign(old), Encoding.UTF8);
+
+        Assert.Same(BaselinePack.Load(), new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion).Current);
+    }
+
+    [Fact]
+    public void Baseline_contains_performance_rules()
+    {
+        var baseline = BaselinePack.Load();
+
+        Assert.Equal(1, baseline.Format);
+        Assert.True(baseline.Version >= 1);
+        Assert.Empty(baseline.Recipes);
+        Assert.Empty(baseline.Suspended.BrickIds);
+        Assert.Empty(baseline.Suspended.RecipeIds);
+        Assert.Equal(5, baseline.Rules.Count);
+        Assert.Equal(
+            ["perf.disk_full", "perf.startup_heavy", "perf.power_saver", "perf.memory_pressure", "perf.temp_large"],
+            baseline.Rules.Select(r => r.Id));
+    }
+
+    [Fact]
+    public void Baseline_rules_match_original_performance_file()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NeuroFix.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var original = RuleLoader.Load(File.ReadAllText(
+            Path.Combine(dir.FullName, "src", "NeuroFix.Sections.Performance", "Rules", "performance.rules.json")));
+        var baseline = BaselinePack.Load().Rules;
+
+        Assert.Equal(original.Count, baseline.Count);
+        for (var i = 0; i < original.Count; i++)
+        {
+            Assert.Equal(original[i].Id, baseline[i].Id);
+            Assert.Equal(original[i].Section, baseline[i].Section);
+            Assert.Equal(original[i].TitleKey, baseline[i].TitleKey);
+            Assert.Equal(original[i].Impact, baseline[i].Impact);
+            Assert.Equal(original[i].MinScore, baseline[i].MinScore);
+            Assert.Equal(original[i].Conditions, baseline[i].Conditions);
+            Assert.Equal(original[i].SuggestedBrickIds, baseline[i].SuggestedBrickIds);
+        }
+    }
+}
