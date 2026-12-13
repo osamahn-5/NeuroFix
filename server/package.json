@@ -1,0 +1,20 @@
+{
+  "name": "neurofix-server",
+  "version": "1.0.0",
+  "description": "NeuroFix cloud server (Cloudflare Worker)",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^5.0.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.173.1"
+  },
+  "private": true,
+  "type": "module"
+}

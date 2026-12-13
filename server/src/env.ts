@@ -1,0 +1,17 @@
+export interface Env {
+  DB: D1Database;
+  FLAGS: KVNamespace;
+  PACKS: R2Bucket;
+  /** سرّ HMAC للتوكنات (سرّ Wrangler). */
+  INSTALL_HMAC_KEY: string;
+  /** Application Audience (AUD) من Cloudflare Access. */
+  ACCESS_AUD: string;
+  /** مثل: myteam.cloudflareaccess.com */
+  ACCESS_TEAM_DOMAIN: string;
+  /** JSON: { "<keyId>": "<base64 SPKI DER>" } — مفاتيح عامة فقط. */
+  TRUSTED_PUBLIC_KEYS: string;
+}
+
+export interface AppVars {
+  actorEmail: string;
+}
