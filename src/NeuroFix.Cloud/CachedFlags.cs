@@ -6,7 +6,7 @@ namespace NeuroFix.Cloud;
 /// الأعلام مع تخزين مؤقت 60 ثانية + آخر قيمة معروفة على القرص (<c>flags.json</c>) لتبقى بعد إعادة التشغيل.
 /// فشل الجلب لا يمسح القيمة السابقة. لا يعتمد على أنواع المعرفة (Task F يربطه بها).
 /// </summary>
-public sealed class CachedFlags
+public sealed class CachedFlags : IDisposable
 {
     public static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
 
@@ -56,6 +56,8 @@ public sealed class CachedFlags
             _gate.Release();
         }
     }
+
+    public void Dispose() => _gate.Dispose();
 
     private FlagsSnapshot? LoadFromDisk()
     {

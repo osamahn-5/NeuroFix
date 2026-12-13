@@ -223,14 +223,15 @@ public sealed class CloudClient : ICloudClient
                 Headers = { { "X-Install-Token", token } },
                 Content = new ByteArrayContent(body) { Headers = { ContentType = new("application/json") } },
             },
-            ct,
             status =>
             {
                 if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 {
                     _identity.Clear();
                 }
-            }).ConfigureAwait(false);
+            },
+            read: null,
+            ct).ConfigureAwait(false);
         return ok.Success;
     }
 
@@ -257,9 +258,9 @@ public sealed class CloudClient : ICloudClient
         byte[]? result = null;
         var r = await SendAsync(
             () => new HttpRequestMessage(method, uri),
-            ct,
             onStatus: null,
-            read: async (resp, token) => result = await ReadCappedAsync(resp, maxBytes, token).ConfigureAwait(false))
+            read: async (resp, token) => result = await ReadCappedAsync(resp, maxBytes, token).ConfigureAwait(false),
+            ct)
             .ConfigureAwait(false);
         return r.Success ? result : null;
     }
@@ -293,9 +294,9 @@ public sealed class CloudClient : ICloudClient
     /// <summary>ينفذ الطلب بمهلة؛ يبتلع كل أخطاء الشبكة ويسجّلها محلياً. الإلغاء من المستدعي فقط يمر.</summary>
     private async Task<SendResult> SendAsync(
         Func<HttpRequestMessage> create,
-        CancellationToken ct,
         Action<HttpStatusCode>? onStatus,
-        Func<HttpResponseMessage, CancellationToken, Task>? read = null)
+        Func<HttpResponseMessage, CancellationToken, Task>? read,
+        CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(_options.Timeout);

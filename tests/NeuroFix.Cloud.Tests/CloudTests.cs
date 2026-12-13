@@ -158,7 +158,7 @@ public class CloudTests
         using var dir = new TempDir();
         var time = new ManualTime();
         using var handler = new FakeHandler(_ => FakeHandler.Json(Samples.FlagsJson));
-        var flags = new CachedFlags(Samples.Client(handler, dir.Path, time: time), dir.Path, time);
+        using var flags = new CachedFlags(Samples.Client(handler, dir.Path, time: time), dir.Path, time);
 
         await flags.RefreshAsync(CancellationToken.None);
         time.Advance(TimeSpan.FromSeconds(30));
@@ -179,13 +179,13 @@ public class CloudTests
         var time = new ManualTime();
         using (var ok = new FakeHandler(_ => FakeHandler.Json(Samples.FlagsJson)))
         {
-            var first = new CachedFlags(Samples.Client(ok, dir.Path, time: time), dir.Path, time);
+            using var first = new CachedFlags(Samples.Client(ok, dir.Path, time: time), dir.Path, time);
             await first.RefreshAsync(CancellationToken.None);
         }
 
         time.Advance(TimeSpan.FromHours(2));
         using var down = new FakeHandler(_ => throw new HttpRequestException("offline"));
-        var second = new CachedFlags(Samples.Client(down, dir.Path, time: time), dir.Path, time);
+        using var second = new CachedFlags(Samples.Client(down, dir.Path, time: time), dir.Path, time);
 
         Assert.Equal("startup.disable", Assert.Single(second.Current!.SuspendedBrickIds));
         await second.RefreshAsync(CancellationToken.None);
