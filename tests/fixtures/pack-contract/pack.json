@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "version": 7,
+  "createdAt": "2026-12-13T00:00:00Z",
+  "minAppVersion": "0.1.0",
+  "rules": [],
+  "recipes": [],
+  "suspended": {
+    "brickIds": [
+      "perf.clean_temp"
+    ],
+    "recipeIds": []
+  },
+  "notes": "حزمة اختبار للعقد 1 — المفتاح الخاص حُذف بعد التوقيع"
+}

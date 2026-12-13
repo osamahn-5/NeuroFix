@@ -89,8 +89,11 @@ export async function admin(path: string, init: RequestInit = {}, envOver: Parti
   return call(path, { ...init, headers }, envOver);
 }
 
+let ipSeq = 0;
+/** كل تسجيل من عنوان اختبار مختلف كي لا يصطدم بحدّ /v1/install (له اختباره الخاص). */
 export async function newInstall(): Promise<{ installId: string; token: string }> {
-  return (await (await call("/v1/install", { method: "POST" })).json()) as { installId: string; token: string };
+  const ip = `198.51.100.${(ipSeq++ % 250) + 1}`;
+  return (await (await call("/v1/install", { method: "POST", headers: { "CF-Connecting-IP": ip } })).json()) as { installId: string; token: string };
 }
 
 export function validEvent(installId: string, over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -107,6 +110,12 @@ export function validEvent(installId: string, over: Record<string, unknown> = {}
   };
 }
 
+/** الشكل الذي يرسله العميل (NeuroFix.Cloud): {"events":[...]}. */
+export function postEvents(token: string, events: unknown[]): Promise<Response> {
+  return postTelemetry(token, { events });
+}
+
+/** يرسل الجسم كما هو (لاختبار الأشكال المرفوضة). */
 export function postTelemetry(token: string, body: unknown): Promise<Response> {
   return call("/v1/telemetry", { method: "POST", headers: { "X-Install-Token": token, "content-type": "application/json" }, body: JSON.stringify(body) });
 }

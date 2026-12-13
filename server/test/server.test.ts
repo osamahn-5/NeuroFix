@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { accessJwt, admin, call, makeSigner, mockAccessCerts, newInstall, packText, postTelemetry, uploadPack, validEvent } from "./helpers";
+import { accessJwt, admin, call, makeSigner, mockAccessCerts, newInstall, packText, postEvents, postTelemetry, uploadPack, validEvent } from "./helpers";
 
 beforeAll(async () => {
   await mockAccessCerts();
@@ -19,14 +19,14 @@ describe("install + telemetry", () => {
 
   it("telemetry_accepts_valid_event", async () => {
     const { installId, token } = await newInstall();
-    const r = await postTelemetry(token, validEvent(installId, { recipeId: "r-fix", brickIds: ["b1"], metricKey: "boot.ms", before: 10, after: 8 }));
+    const r = await postEvents(token, [validEvent(installId, { recipeId: "r-fix", brickIds: ["b1"], metricKey: "boot.ms", before: 10, after: 8 })]);
     expect(r.status).toBe(204);
   });
 
   it("telemetry_rejects_unknown_field", async () => {
     const { installId, token } = await newInstall();
     for (const extra of [{ userName: "ali" }, { path: "C:\\Users\\x" }]) {
-      const r = await postTelemetry(token, validEvent(installId, extra));
+      const r = await postEvents(token, [validEvent(installId, extra)]);
       expect(r.status).toBe(400);
     }
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM telemetry_events WHERE install_id = ?").bind(installId).first<{ n: number }>();
@@ -36,17 +36,17 @@ describe("install + telemetry", () => {
   it("telemetry_rejects_bad_token", async () => {
     const { installId, token } = await newInstall();
     const other = await newInstall();
-    expect((await postTelemetry("AAAA", validEvent(installId))).status).toBe(401);
-    expect((await postTelemetry(other.token, validEvent(installId))).status).toBe(401);
-    expect((await call("/v1/telemetry", { method: "POST", body: JSON.stringify(validEvent(installId)) })).status).toBe(401);
-    expect((await postTelemetry(token, validEvent(installId))).status).toBe(204);
+    expect((await postEvents("AAAA", [validEvent(installId)])).status).toBe(401);
+    expect((await postEvents(other.token, [validEvent(installId)])).status).toBe(401);
+    expect((await call("/v1/telemetry", { method: "POST", body: JSON.stringify({ events: [validEvent(installId)] }) })).status).toBe(401);
+    expect((await postEvents(token, [validEvent(installId)])).status).toBe(204);
   });
 
   it("telemetry_rate_limited", async () => {
     const { installId, token } = await newInstall();
     const batch = Array.from({ length: 50 }, () => validEvent(installId));
-    expect((await postTelemetry(token, batch)).status).toBe(204);
-    expect((await postTelemetry(token, validEvent(installId))).status).toBe(429);
+    expect((await postEvents(token, batch)).status).toBe(204);
+    expect((await postEvents(token, [validEvent(installId)])).status).toBe(429);
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM telemetry_events WHERE install_id = ?").bind(installId).first<{ n: number }>();
     expect(n?.n).toBe(50);
   });
@@ -130,8 +130,8 @@ describe("flags + audit + overview", () => {
     await env.DB.exec("DELETE FROM telemetry_events");
     const { installId, token } = await newInstall();
     const ev = (build: number) => validEvent(installId, { windowsBuild: build, recipeId: "rec-o", brickIds: ["brk-o"] });
-    expect((await postTelemetry(token, [ev(19045), ev(19045), ev(19045)])).status).toBe(204);
-    expect((await postTelemetry(token, Array.from({ length: 5 }, () => ev(26100)))).status).toBe(204);
+    expect((await postEvents(token, [ev(19045), ev(19045), ev(19045)])).status).toBe(204);
+    expect((await postEvents(token, Array.from({ length: 5 }, () => ev(26100)))).status).toBe(204);
     const o = (await (await admin("/admin/overview")).json()) as { byWindowsBuild: { value: number; events: number | string }[]; events: number | string };
     expect(o.byWindowsBuild.find((g) => g.value === 19045)?.events).toBe("<5");
     expect(o.byWindowsBuild.find((g) => g.value === 26100)?.events).toBe(5);

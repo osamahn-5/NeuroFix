@@ -31,6 +31,10 @@ export interface PackSig {
   sig: string;
 }
 
+/** keyId: أول 8 حروف hex صغيرة من SHA-256 للمفتاح العام (SPKI DER). */
+export const KEY_ID = /^[0-9a-f]{8}$/;
+const SIG_FIELDS = "keyId,alg,sig";
+
 export type SigResult = { ok: true; keyId: string } | { ok: false; reason: string };
 
 /**
@@ -49,8 +53,10 @@ export async function verifyPackSignature(
   } catch {
     return { ok: false, reason: "pack.sig ليس JSON صالحاً" };
   }
-  if (sig === null || typeof sig !== "object") return { ok: false, reason: "pack.sig غير صالح" };
-  if (sig.alg !== "ES256" || typeof sig.keyId !== "string" || typeof sig.sig !== "string") {
+  if (sig === null || typeof sig !== "object" || Array.isArray(sig)) return { ok: false, reason: "pack.sig غير صالح" };
+  // العقد 1 حرفياً: المفاتيح keyId ثم alg ثم sig فقط، وkeyId = 8 hex صغيرة.
+  if (Object.keys(sig).join(",") !== SIG_FIELDS) return { ok: false, reason: "حقول pack.sig يجب أن تكون keyId, alg, sig بالترتيب" };
+  if (sig.alg !== "ES256" || typeof sig.keyId !== "string" || !KEY_ID.test(sig.keyId) || typeof sig.sig !== "string") {
     return { ok: false, reason: "صيغة pack.sig غير صالحة" };
   }
   let trusted: Record<string, unknown>;

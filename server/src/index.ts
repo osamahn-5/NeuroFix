@@ -4,7 +4,8 @@ import { readLimited } from "./bytes";
 import { makeInstallToken, verifyInstallToken, verifyPackSignature } from "./crypto";
 import type { AppVars, Env } from "./env";
 import { applyFlagsUpdate, loadFlags } from "./flags";
-import { parseTelemetryEvent } from "./telemetry";
+import { parseTelemetryBatch } from "./telemetry";
+import { installRateLimited } from "./ratelimit";
 
 const MAX_PACK_BYTES = 1024 * 1024;
 const MAX_TELEMETRY_BYTES = 64 * 1024;
@@ -25,6 +26,10 @@ const k = (n: number): number | "<5" => (n >= K ? n : "<5");
 // ───────────── /v1 (التطبيق) ─────────────
 
 app.post("/v1/install", async (c) => {
+  // حدّ تسجيل الأجهزة لكل عنوان (بصمة HMAC لا تُعكس؛ لا يُخزَّن العنوان الخام أبداً).
+  if (await installRateLimited(c.env, c.req.header("cf-connecting-ip") ?? "")) {
+    return c.json({ error: "rate_limited" }, 429);
+  }
   const installId = crypto.randomUUID();
   await c.env.DB.prepare("INSERT INTO installs (install_id, created_at) VALUES (?, ?)")
     .bind(installId, new Date().toISOString())
@@ -69,16 +74,10 @@ app.post("/v1/telemetry", async (c) => {
   } catch {
     return c.json({ error: "invalid_json" }, 400);
   }
-  const list = Array.isArray(body) ? body : [body];
-  if (list.length === 0 || list.length > DAILY_LIMIT) return c.json({ error: "invalid_batch" }, 400);
-
-  // رفض كامل عند أي حدث غير صالح.
-  const events = [];
-  for (const raw of list) {
-    const p = parseTelemetryEvent(raw);
-    if (!p.ok) return c.json({ error: "invalid_event", detail: p.error }, 400);
-    events.push(p.event);
-  }
+  // الشكل الوحيد: {"events":[...]} (1..50)، ورفض كامل عند أي حدث أو مفتاح غير صالح.
+  const batch = parseTelemetryBatch(body);
+  if (!batch.ok) return c.json({ error: "invalid_event", detail: batch.error }, 400);
+  const events = batch.events;
   const installId = events[0]!.installId;
   if (events.some((e) => e.installId !== installId)) return c.json({ error: "mixed_install_ids" }, 400);
   if (!(await verifyInstallToken(c.env.INSTALL_HMAC_KEY, installId, token))) return c.json({ error: "bad_token" }, 401);
