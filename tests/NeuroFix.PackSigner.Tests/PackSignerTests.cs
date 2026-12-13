@@ -42,6 +42,42 @@ public sealed class PackSignerTests : IDisposable
         new CliRun(new FakePasswordPrompt()).Run("verify", "--pack", pack, "--sig", sig, "--pub", pub);
 
     [Fact]
+    public void Private_key_file_is_restricted_to_current_user()
+    {
+        Keygen();
+        if (OperatingSystem.IsWindows())
+        {
+            AssertWindowsOwnerOnly(PrivatePath);
+        }
+        else
+        {
+            AssertUnixOwnerOnly(PrivatePath);
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void AssertWindowsOwnerOnly(string path)
+    {
+        var acl = new FileInfo(path).GetAccessControl();
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        var rules = acl.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(System.Security.Principal.SecurityIdentifier))
+            .Cast<System.Security.AccessControl.FileSystemAccessRule>()
+            .ToList();
+        Assert.True(acl.AreAccessRulesProtected);
+        Assert.NotEmpty(rules);
+        Assert.All(rules, r =>
+        {
+            Assert.Equal(me.User?.Value, r.IdentityReference.Value);
+            Assert.False(r.IsInherited);
+            Assert.Equal(System.Security.AccessControl.AccessControlType.Allow, r.AccessControlType);
+        });
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static void AssertUnixOwnerOnly(string path) =>
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+
+    [Fact]
     public void Keygen_then_sign_then_verify()
     {
         var run = new CliRun(new FakePasswordPrompt(Packs.Password, Packs.Password));

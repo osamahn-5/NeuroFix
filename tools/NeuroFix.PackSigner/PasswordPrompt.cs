@@ -7,24 +7,21 @@ internal interface IPasswordPrompt
 }
 
 /// <summary>
-/// يقرأ كلمة المرور من الطرفية دون إظهارها. لا تُقبل كلمة المرور معاملاً في سطر الأوامر أبداً.
-/// للاختبارات الآلية فقط: متغير البيئة NEUROFIX_SIGNER_TEST_PASSWORD.
+/// يقرأ كلمة المرور من الطرفية دون إظهارها. لا تُقبل كلمة المرور معاملاً في سطر الأوامر
+/// ولا من متغير بيئة أبداً (في أي بناء). الاختبارات تحقن <see cref="IPasswordPrompt"/> وهمياً
+/// عبر InternalsVisibleTo، فلا يوجد أي باب خلفي في الأداة المبنية.
 /// </summary>
-internal sealed class ConsolePasswordPrompt(TextWriter error) : IPasswordPrompt
+/// <param name="error">مخرج رسائل الطلب.</param>
+/// <param name="isInputRedirected">للاختبار فقط؛ الافتراضي <see cref="Console.IsInputRedirected"/>.</param>
+internal sealed class ConsolePasswordPrompt(TextWriter error, Func<bool>? isInputRedirected = null) : IPasswordPrompt
 {
-    public const string TestPasswordVariable = "NEUROFIX_SIGNER_TEST_PASSWORD";
+    /// <summary>اسم متغير البيئة القديم للاختبارات — أُزيل دعمه ويُتجاهل تماماً.</summary>
+    internal const string RemovedTestPasswordVariable = "NEUROFIX_SIGNER_TEST_PASSWORD";
     private const int MaxLength = 1024;
 
     public char[] Read(string prompt)
     {
-        string? testPassword = Environment.GetEnvironmentVariable(TestPasswordVariable);
-        if (!string.IsNullOrEmpty(testPassword))
-        {
-            error.WriteLine(Messages.TestPasswordWarning);
-            return testPassword.ToCharArray();
-        }
-
-        if (Console.IsInputRedirected)
+        if ((isInputRedirected ?? (() => Console.IsInputRedirected))())
         {
             throw new PackSignerException(Messages.NeedsInteractiveConsole);
         }

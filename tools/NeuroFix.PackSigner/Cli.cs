@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 
 namespace NeuroFix.PackSigner;
@@ -277,9 +279,19 @@ internal sealed class Cli(TextWriter output, TextWriter error, IPasswordPrompt p
         }
     }
 
-    /// <summary>إنشاء ملف جديد فقط (لا استبدال). المفتاح الخاص يُقيَّد بالمالك على لينكس/ماك.</summary>
+    /// <summary>
+    /// إنشاء ملف جديد فقط (لا استبدال). المفتاح الخاص يُقيَّد بالمستخدم الحالي وحده:
+    /// على ويندوز بقائمة صلاحيات محمية (بلا وراثة من المجلد) فيها المستخدم الحالي فقط،
+    /// وعلى لينكس/ماك بصلاحية 600.
+    /// </summary>
     private static void WriteNewFile(string path, string content, bool ownerOnly)
     {
+        if (ownerOnly && OperatingSystem.IsWindows())
+        {
+            WriteNewOwnerOnlyFileWindows(path, content);
+            return;
+        }
+
         var fileOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
         if (ownerOnly && !OperatingSystem.IsWindows())
         {
@@ -292,6 +304,34 @@ internal sealed class Cli(TextWriter output, TextWriter error, IPasswordPrompt p
             stream.Write(Utf8NoBom.GetBytes(content));
             stream.Flush(flushToDisk: true);
         });
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void WriteNewOwnerOnlyFileWindows(string path, string content)
+    {
+        try
+        {
+            using var stream = new FileInfo(path).Create(
+                FileMode.CreateNew, FileSystemRights.FullControl, FileShare.None, 4096, FileOptions.None, CurrentUserOnlySecurity(path));
+            stream.Write(Utf8NoBom.GetBytes(content));
+            stream.Flush(flushToDisk: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new PackSignerException(Messages.FileError(path, ex.Message));
+        }
+    }
+
+    /// <summary>صلاحيات ملف: المستخدم الحالي فقط، تحكم كامل، بلا أي صلاحية موروثة من المجلد.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static FileSecurity CurrentUserOnlySecurity(string path)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new PackSignerException(Messages.FileError(path, "no user SID"));
+        var security = new FileSecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl, AccessControlType.Allow));
+        return security;
     }
 
     /// <summary>كتابة ذرّية: ملف مؤقت ثم نقل، فلا يبقى ملف نصف مكتوب عند أي انقطاع.</summary>

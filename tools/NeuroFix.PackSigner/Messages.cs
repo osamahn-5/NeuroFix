@@ -29,9 +29,6 @@ internal static class Messages
     public const string PasswordsDoNotMatch = "كلمتا المرور غير متطابقتين. لم يُنشأ أي مفتاح.";
     public const string NeedsInteractiveConsole =
         "تتطلب كلمة المرور نافذة أوامر تفاعلية. شغّل الأداة مباشرة من الطرفية.";
-    public const string TestPasswordWarning =
-        "تنبيه: تُقرأ كلمة المرور من متغير بيئة الاختبار. لا تستخدم هذا خارج الاختبارات الآلية.";
-
     public const string KeyNotEncrypted =
         "ملف المفتاح الخاص غير مشفّر أو ليس بالصيغة المتوقعة (ENCRYPTED PRIVATE KEY). لن يُستخدم.";
     public const string WrongPasswordOrBadKey =
