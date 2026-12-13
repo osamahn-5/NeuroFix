@@ -24,7 +24,7 @@ public class PackVerifierTests
     }
 
     [Theory]
-    [InlineData("\"suspended\": { \"brickIds\": [ \"perf.clean_temp\" ], \"recipeIds\": [],", "\"suspended\": { \"brickIds\": [ \"perf.clean_temp\" ], \"brickIds\": [], \"recipeIds\": [],")]
+    [InlineData("\"brickIds\": [ \"perf.clean_temp\" ],", "\"brickIds\": [ \"perf.clean_temp\" ], \"brickIds\": [],")]
     [InlineData("\"id\":\"perf.disk_full\",", "\"id\":\"perf.disk_full\",\"id\":\"perf.other\",")]
     [InlineData("\"weight\":1.0}", "\"weight\":1.0,\"weight\":0.0}")]
     [InlineData("\"recipes\": [],", "\"recipes\": [ { \"id\": \"r1\", \"steps\": [ { \"brick\": \"a\", \"brick\": \"b\" } ] } ],")]
