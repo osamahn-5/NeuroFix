@@ -12,9 +12,23 @@ interface Cache {
 // ذاكرة مؤقتة لشهادات Access فقط (ليست حالة طلب).
 let cache: Cache | null = null;
 const TTL_MS = 60 * 60 * 1000;
+/** أقل فاصل بين إعادتي جلب قسريتين (kid غير معروف) — يمنع تحويل كل طلب مزوّر إلى جلب خارجي. */
+export const FORCED_REFRESH_MIN_MS = 60 * 1000;
+let lastForcedAt = -Infinity;
+
+/** للاختبارات فقط: يمسح الذاكرة المؤقتة وعدّاد الجلب القسري. */
+export function resetAccessKeyCacheForTests(): void {
+  cache = null;
+  lastForcedAt = -Infinity;
+}
 const dec = new TextDecoder();
 
 async function loadKeys(domain: string, force: boolean): Promise<Jwk[]> {
+  if (force) {
+    // جلب قسري مرة واحدة كحد أقصى كل 60 ثانية؛ غير ذلك نكتفي بالذاكرة الحالية.
+    if (Date.now() - lastForcedAt < FORCED_REFRESH_MIN_MS && cache && cache.domain === domain) return cache.keys;
+    lastForcedAt = Date.now();
+  }
   if (!force && cache && cache.domain === domain && Date.now() - cache.at < TTL_MS) return cache.keys;
   const res = await fetch(`https://${domain}/cdn-cgi/access/certs`);
   if (!res.ok) throw new Error(`certs ${res.status}`);

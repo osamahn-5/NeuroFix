@@ -216,3 +216,33 @@ describe("admin CSRF", () => {
     expect((await admin("/admin/packs", { method: "POST", body: await form(), headers: { Origin: "https://neurofix.test" } }, keys)).status).toBe(201);
   });
 });
+
+describe("access JWKS refresh throttle", () => {
+  it("unknown_kid_forces_refetch_at_most_once_per_60s", async () => {
+    const { verifyAccessJwt, resetAccessKeyCacheForTests } = await import("../src/access");
+    resetAccessKeyCacheForTests();
+    const fetchSpy = vi.mocked(globalThis.fetch);
+    const certCalls = () => fetchSpy.mock.calls.filter(([u]) => String(u instanceof Request ? u.url : u).endsWith("/cdn-cgi/access/certs")).length;
+    // توكن صالح يملأ الذاكرة (جلب واحد)
+    expect(await verifyAccessJwt(await accessJwt(), "test.cloudflareaccess.com", "test-aud")).toBe("dev@example.com");
+    const base = certCalls();
+    const unknownKid = async () => {
+      const [, p, s] = (await accessJwt()).split(".");
+      const h = btoa(JSON.stringify({ alg: "RS256", kid: "nope", typ: "JWT" })).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+      return `${h}.${p}.${s}`;
+    };
+    for (let i = 0; i < 10; i++) expect(await verifyAccessJwt(await unknownKid(), "test.cloudflareaccess.com", "test-aud")).toBeNull();
+    expect(certCalls() - base).toBe(1);
+    // بعد 60 ثانية يُسمح بجلب قسري جديد واحد
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 61_000);
+      for (let i = 0; i < 5; i++) await verifyAccessJwt(await unknownKid(), "test.cloudflareaccess.com", "test-aud");
+      expect(certCalls() - base).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+    // التوكن الصالح ما زال يعمل
+    expect(await verifyAccessJwt(await accessJwt(), "test.cloudflareaccess.com", "test-aud")).toBe("dev@example.com");
+  });
+});
