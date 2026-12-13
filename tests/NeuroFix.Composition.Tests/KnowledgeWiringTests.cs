@@ -92,7 +92,7 @@ public sealed class KnowledgeWiringTests : IDisposable
     [Fact]
     public async Task Engine_takes_rules_from_live_provider()
     {
-        using var engine = new EngineDataSource(Deps(SaverAndDisk(), Registry(_calls), _log) { RulesProvider = () => [] });
+        using var engine = new EngineDataSource(Deps(SaverAndDisk(), Registry(_calls), _log) with { RulesProvider = () => [] });
 
         var plan = await engine.GetProposedPlanAsync(CancellationToken.None);
 
@@ -112,7 +112,7 @@ public sealed class KnowledgeWiringTests : IDisposable
     [Fact]
     public async Task Suspended_brick_rejects_whole_plan_before_any_execution()
     {
-        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) { Suspensions = new FixedSuspensions(PerformanceBrickIds.SetPowerPlan) };
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with { Suspensions = new FixedSuspensions(PerformanceBrickIds.SetPowerPlan) };
         using var engine = new EngineDataSource(deps);
 
         var plan = await engine.GetProposedPlanAsync(CancellationToken.None);
@@ -135,7 +135,7 @@ public sealed class KnowledgeWiringTests : IDisposable
     public async Task Plan_report_contains_ids_and_measured_numbers_only()
     {
         PlanReport? report = null;
-        var deps = Deps(SaverAndDisk(), Registry(_calls), _log, new FakeSampler(MetricKeys.FreeDiskMb, Direction.HigherIsBetter, 1000))
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log, new FakeSampler(MetricKeys.FreeDiskMb, Direction.HigherIsBetter, 1000)) with
         {
             OnPlanFinished = r => report = r,
         };
