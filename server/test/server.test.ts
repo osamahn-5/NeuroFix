@@ -1,0 +1,145 @@
+import { env } from "cloudflare:workers";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { accessJwt, admin, call, makeSigner, mockAccessCerts, newInstall, packText, postTelemetry, uploadPack, validEvent } from "./helpers";
+
+beforeAll(async () => {
+  await mockAccessCerts();
+});
+
+describe("install + telemetry", () => {
+  it("install_returns_token", async () => {
+    const r = await call("/v1/install", { method: "POST" });
+    expect(r.status).toBe(200);
+    const j = (await r.json()) as { installId: string; token: string };
+    expect(j.installId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(j.token.length).toBeGreaterThan(20);
+    const row = await env.DB.prepare("SELECT install_id FROM installs WHERE install_id = ?").bind(j.installId).first();
+    expect(row).not.toBeNull();
+  });
+
+  it("telemetry_accepts_valid_event", async () => {
+    const { installId, token } = await newInstall();
+    const r = await postTelemetry(token, validEvent(installId, { recipeId: "r-fix", brickIds: ["b1"], metricKey: "boot.ms", before: 10, after: 8 }));
+    expect(r.status).toBe(204);
+  });
+
+  it("telemetry_rejects_unknown_field", async () => {
+    const { installId, token } = await newInstall();
+    for (const extra of [{ userName: "ali" }, { path: "C:\\Users\\x" }]) {
+      const r = await postTelemetry(token, validEvent(installId, extra));
+      expect(r.status).toBe(400);
+    }
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM telemetry_events WHERE install_id = ?").bind(installId).first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+
+  it("telemetry_rejects_bad_token", async () => {
+    const { installId, token } = await newInstall();
+    const other = await newInstall();
+    expect((await postTelemetry("AAAA", validEvent(installId))).status).toBe(401);
+    expect((await postTelemetry(other.token, validEvent(installId))).status).toBe(401);
+    expect((await call("/v1/telemetry", { method: "POST", body: JSON.stringify(validEvent(installId)) })).status).toBe(401);
+    expect((await postTelemetry(token, validEvent(installId))).status).toBe(204);
+  });
+
+  it("telemetry_rate_limited", async () => {
+    const { installId, token } = await newInstall();
+    const batch = Array.from({ length: 50 }, () => validEvent(installId));
+    expect((await postTelemetry(token, batch)).status).toBe(204);
+    expect((await postTelemetry(token, validEvent(installId))).status).toBe(429);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM telemetry_events WHERE install_id = ?").bind(installId).first<{ n: number }>();
+    expect(n?.n).toBe(50);
+  });
+});
+
+describe("admin access", () => {
+  it("admin_requires_access_jwt", async () => {
+    expect((await call("/admin/flags")).status).toBe(401);
+    expect((await call("/admin/flags", { headers: { "Cf-Access-Jwt-Assertion": "a.b.c" } })).status).toBe(401);
+    expect((await call("/admin/flags", { headers: { "Cf-Access-Jwt-Assertion": await accessJwt({}, true) } })).status).toBe(401);
+    expect((await call("/admin/flags", { headers: { "Cf-Access-Jwt-Assertion": await accessJwt({ aud: ["other"] }) } })).status).toBe(401);
+    expect((await call("/admin/flags", { headers: { "Cf-Access-Jwt-Assertion": await accessJwt({ exp: 1 }) } })).status).toBe(401);
+    expect((await call("/admin/flags", { headers: { "Cf-Access-Jwt-Assertion": await accessJwt({ iss: "https://evil.example" }) } })).status).toBe(401);
+    expect((await call("/admin/flags", { headers: { "Cf-Access-Jwt-Assertion": await accessJwt() } })).status).toBe(200);
+  });
+});
+
+describe("packs", () => {
+  it("pack_upload_rejects_bad_signature", async () => {
+    const good = await makeSigner();
+    const other = await makeSigner();
+    const text = packText(1);
+    // موقّعة بمفتاح غير موثوق
+    expect((await uploadPack(good, text, await other.sign(text))).status).toBe(400);
+    // معدّلة بايتاً واحداً بعد التوقيع
+    const sig = await good.sign(text);
+    expect((await uploadPack(good, text.replace('"version":1', '"version":2'), sig)).status).toBe(400);
+    expect((await uploadPack(good, text, "not json")).status).toBe(400);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM packs").first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+
+  it("pack_upload_rejects_older_version", async () => {
+    const s = await makeSigner();
+    expect((await uploadPack(s, packText(5))).status).toBe(201);
+    expect((await uploadPack(s, packText(5))).status).toBe(409);
+    expect((await uploadPack(s, packText(4))).status).toBe(409);
+    expect((await uploadPack(s, packText(6))).status).toBe(201);
+  });
+
+  it("pack_upload_activate_and_serve", async () => {
+    const s = await makeSigner();
+    const text = packText(20);
+    expect((await uploadPack(s, text, undefined, "?activate=1")).status).toBe(201);
+    const latest = (await (await call("/v1/pack/latest")).json()) as { version: number; packUrl: string; sigUrl: string };
+    expect(latest.version).toBe(20);
+    const p = await call(new URL(latest.packUrl).pathname);
+    expect(await p.text()).toBe(text);
+    const sg = await call(new URL(latest.sigUrl).pathname);
+    expect(((await sg.json()) as { keyId: string }).keyId).toBe(s.keyId);
+    // لا تفعيل لإصدار أقدم من النشط
+    await uploadPack(s, packText(21));
+    expect((await admin("/admin/packs/21/activate", { method: "POST" })).status).toBe(200);
+    expect((await admin("/admin/packs/20/activate", { method: "POST" })).status).toBe(409);
+    expect((await admin("/admin/packs/999/activate", { method: "POST" })).status).toBe(404);
+    expect(((await (await call("/v1/pack/latest")).json()) as { version: number }).version).toBe(21);
+  });
+});
+
+describe("flags + audit + overview", () => {
+  it("flags_roundtrip_and_audit_logged", async () => {
+    const r = await admin("/admin/flags", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ suspended: { brickIds: ["brick-a"], recipeIds: ["rec-x"] }, flags: { telemetry: true } }),
+    });
+    expect(r.status).toBe(200);
+    const pub = (await (await call("/v1/flags")).json()) as { suspended: { brickIds: string[]; recipeIds: string[] }; flags: Record<string, boolean>; ttlSeconds: number; minAppVersion: string };
+    expect(pub.suspended).toEqual({ brickIds: ["brick-a"], recipeIds: ["rec-x"] });
+    expect(pub.flags).toEqual({ telemetry: true });
+    expect(pub.ttlSeconds).toBe(60);
+    expect(pub.minAppVersion).toBe("0.1.0");
+    const audit = (await (await admin("/admin/audit")).json()) as { entries: { actor: string; action: string }[] };
+    expect(audit.entries.some((e) => e.action === "flags.update" && e.actor === "dev@example.com")).toBe(true);
+    // تعديل غير صالح يُرفض ولا يُكتب
+    const bad = await admin("/admin/flags", { method: "POST", body: JSON.stringify({ evil: 1 }) });
+    expect(bad.status).toBe(400);
+  });
+
+  it("overview_hides_groups_under_5", async () => {
+    await env.DB.exec("DELETE FROM telemetry_events");
+    const { installId, token } = await newInstall();
+    const ev = (build: number) => validEvent(installId, { windowsBuild: build, recipeId: "rec-o", brickIds: ["brk-o"] });
+    expect((await postTelemetry(token, [ev(19045), ev(19045), ev(19045)])).status).toBe(204);
+    expect((await postTelemetry(token, Array.from({ length: 5 }, () => ev(26100)))).status).toBe(204);
+    const o = (await (await admin("/admin/overview")).json()) as { byWindowsBuild: { value: number; events: number | string }[]; events: number | string };
+    expect(o.byWindowsBuild.find((g) => g.value === 19045)?.events).toBe("<5");
+    expect(o.byWindowsBuild.find((g) => g.value === 26100)?.events).toBe(5);
+    expect(o.events).toBe(8);
+    const b = (await (await admin("/admin/telemetry/by-brick")).json()) as { rows: { kind: string; id: string; windowsBuild: number; n: number | string; success?: number }[] };
+    expect(b.rows.find((r) => r.kind === "brick" && r.windowsBuild === 19045)?.n).toBe("<5");
+    const big = b.rows.find((r) => r.kind === "recipe" && r.windowsBuild === 26100);
+    expect(big?.n).toBe(5);
+    expect(big?.success).toBe(5);
+  });
+});

@@ -1,0 +1,19 @@
+{
+  // معرّفات الموارد أدناه placeholders — النشر الفعلي وإنشاء الموارد في Task F.
+  // الأسرار (لا تُكتب هنا أبداً): INSTALL_HMAC_KEY, ACCESS_AUD, ACCESS_TEAM_DOMAIN, TRUSTED_PUBLIC_KEYS
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "neurofix-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-22",
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "neurofix-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "FLAGS", "id": "00000000000000000000000000000000" }],
+  "r2_buckets": [{ "binding": "PACKS", "bucket_name": "neurofix-packs" }]
+}

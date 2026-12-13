@@ -1,0 +1,289 @@
+import { Hono } from "hono";
+import { verifyAccessJwt } from "./access";
+import { readLimited } from "./bytes";
+import { makeInstallToken, verifyInstallToken, verifyPackSignature } from "./crypto";
+import type { AppVars, Env } from "./env";
+import { applyFlagsUpdate, loadFlags } from "./flags";
+import { parseTelemetryEvent } from "./telemetry";
+
+const MAX_PACK_BYTES = 1024 * 1024;
+const MAX_TELEMETRY_BYTES = 64 * 1024;
+const DAILY_LIMIT = 50;
+const K = 5;
+const dec = new TextDecoder();
+
+const app = new Hono<{ Bindings: Env; Variables: AppVars }>();
+
+app.onError((err, c) => {
+  console.error(JSON.stringify({ level: "error", message: String(err).slice(0, 300) }));
+  return c.json({ error: "internal" }, 500);
+});
+
+const today = () => new Date().toISOString().slice(0, 10);
+const k = (n: number): number | "<5" => (n >= K ? n : "<5");
+
+// ───────────── /v1 (التطبيق) ─────────────
+
+app.post("/v1/install", async (c) => {
+  const installId = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO installs (install_id, created_at) VALUES (?, ?)")
+    .bind(installId, new Date().toISOString())
+    .run();
+  return c.json({ installId, token: await makeInstallToken(c.env.INSTALL_HMAC_KEY, installId) });
+});
+
+app.get("/v1/pack/latest", async (c) => {
+  const row = await c.env.DB.prepare("SELECT version FROM packs WHERE active = 1").first<{ version: number }>();
+  if (!row) return c.json({ error: "no_active_pack" }, 404);
+  const origin = new URL(c.req.url).origin;
+  return c.json({
+    version: row.version,
+    packUrl: `${origin}/v1/pack/${row.version}/pack.json`,
+    sigUrl: `${origin}/v1/pack/${row.version}/pack.sig`,
+  });
+});
+
+app.get("/v1/pack/:version/:file", async (c) => {
+  const { version, file } = c.req.param();
+  if (!/^\d{1,9}$/.test(version) || (file !== "pack.json" && file !== "pack.sig")) return c.json({ error: "not_found" }, 404);
+  const obj = await c.env.PACKS.get(`packs/${Number(version)}/${file}`);
+  if (!obj) return c.json({ error: "not_found" }, 404);
+  return new Response(obj.body, {
+    headers: { "content-type": "application/json", "cache-control": "public, max-age=300" },
+  });
+});
+
+app.get("/v1/flags", async (c) => {
+  const f = await loadFlags(c.env.FLAGS);
+  return c.json({ suspended: f.suspended, flags: f.flags, minAppVersion: f.minAppVersion, ttlSeconds: 60 });
+});
+
+app.post("/v1/telemetry", async (c) => {
+  const token = c.req.header("x-install-token");
+  if (!token) return c.json({ error: "bad_token" }, 401);
+  const bytes = await readLimited(c.req.raw, MAX_TELEMETRY_BYTES);
+  if (!bytes) return c.json({ error: "too_large" }, 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(dec.decode(bytes));
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+  const list = Array.isArray(body) ? body : [body];
+  if (list.length === 0 || list.length > DAILY_LIMIT) return c.json({ error: "invalid_batch" }, 400);
+
+  // رفض كامل عند أي حدث غير صالح.
+  const events = [];
+  for (const raw of list) {
+    const p = parseTelemetryEvent(raw);
+    if (!p.ok) return c.json({ error: "invalid_event", detail: p.error }, 400);
+    events.push(p.event);
+  }
+  const installId = events[0]!.installId;
+  if (events.some((e) => e.installId !== installId)) return c.json({ error: "mixed_install_ids" }, 400);
+  if (!(await verifyInstallToken(c.env.INSTALL_HMAC_KEY, installId, token))) return c.json({ error: "bad_token" }, 401);
+
+  // حد 50 حدثاً/جهاز/يوم: ترقية ذرّية مشروطة، لا صف عائد = تجاوز.
+  const day = today();
+  const bumped = await c.env.DB.prepare(
+    `INSERT INTO rate_counters (install_id, day, count) VALUES (?1, ?2, ?3)
+     ON CONFLICT(install_id, day) DO UPDATE SET count = count + excluded.count
+     WHERE count + excluded.count <= ?4
+     RETURNING count`,
+  )
+    .bind(installId, day, events.length, DAILY_LIMIT)
+    .first<{ count: number }>();
+  if (!bumped) return c.json({ error: "rate_limited" }, 429);
+
+  const stmt = c.env.DB.prepare(
+    `INSERT INTO telemetry_events (install_id, app_version, pack_version, windows_build, arch, hardware_class,
+       problem_signature, recipe_id, brick_ids, recipe_version, metric_key, before_value, after_value, outcome, at_day)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  );
+  await c.env.DB.batch(
+    events.map((e) =>
+      stmt.bind(
+        e.installId, e.appVersion, e.packVersion, e.windowsBuild, e.arch, e.hardwareClass,
+        e.problemSignature ?? null, e.recipeId ?? null, JSON.stringify(e.brickIds ?? []),
+        e.recipeVersion ?? null, e.metricKey ?? null, e.before ?? null, e.after ?? null, e.outcome, e.at,
+      ),
+    ),
+  );
+  return c.body(null, 204);
+});
+
+// ───────────── /admin (خلف Cloudflare Access) ─────────────
+
+app.use("/admin/*", async (c, next) => {
+  const jwt = c.req.header("cf-access-jwt-assertion");
+  const email = jwt ? await verifyAccessJwt(jwt, c.env.ACCESS_TEAM_DOMAIN, c.env.ACCESS_AUD) : null;
+  if (!email) return c.json({ error: "unauthorized" }, 401);
+  c.set("actorEmail", email);
+  await next();
+});
+
+async function audit(env: Env, actor: string, action: string, details: unknown): Promise<void> {
+  await env.DB.prepare("INSERT INTO audit_log (at, actor_email, action, details_json) VALUES (?, ?, ?, ?)")
+    .bind(new Date().toISOString(), actor, action, JSON.stringify(details))
+    .run();
+}
+
+app.get("/admin/flags", async (c) => c.json(await loadFlags(c.env.FLAGS)));
+
+app.post("/admin/flags", async (c) => {
+  const bytes = await readLimited(c.req.raw, MAX_TELEMETRY_BYTES);
+  if (!bytes) return c.json({ error: "too_large" }, 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(dec.decode(bytes));
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+  const before = await loadFlags(c.env.FLAGS);
+  const next = applyFlagsUpdate(before, body);
+  if (typeof next === "string") return c.json({ error: "invalid_flags", detail: next }, 400);
+  await c.env.FLAGS.put("config", JSON.stringify(next));
+  await audit(c.env, c.get("actorEmail"), "flags.update", { before, after: next });
+  return c.json(next);
+});
+
+app.get("/admin/packs", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT version, created_at, key_id, active FROM packs ORDER BY version DESC",
+  ).all();
+  return c.json({ packs: results });
+});
+
+/** الرفع: multipart (pack, sig) أو JSON {pack, sig} نصّان. ?activate=1 يفعّلها فوراً. */
+app.post("/admin/packs", async (c) => {
+  let packBytes: Uint8Array;
+  let sigText: string;
+  const ctype = c.req.header("content-type") ?? "";
+  const raw = await readLimited(c.req.raw, MAX_PACK_BYTES * 2);
+  if (!raw) return c.json({ error: "too_large" }, 413);
+  try {
+    if (ctype.includes("multipart/form-data")) {
+      const form = await new Request("https://x.invalid/", { method: "POST", headers: { "content-type": ctype }, body: raw }).formData();
+      const p = form.get("pack");
+      const s = form.get("sig");
+      if (p === null || s === null) return c.json({ error: "missing_parts" }, 400);
+      packBytes = typeof p === "string" ? new TextEncoder().encode(p) : new Uint8Array(await p.arrayBuffer());
+      sigText = typeof s === "string" ? s : await s.text();
+    } else {
+      const j = JSON.parse(dec.decode(raw)) as { pack?: unknown; sig?: unknown };
+      if (typeof j.pack !== "string" || typeof j.sig !== "string") return c.json({ error: "missing_parts" }, 400);
+      packBytes = new TextEncoder().encode(j.pack);
+      sigText = j.sig;
+    }
+  } catch {
+    return c.json({ error: "invalid_body" }, 400);
+  }
+  if (packBytes.length === 0 || packBytes.length > MAX_PACK_BYTES) return c.json({ error: "invalid_pack_size" }, 400);
+
+  const sig = await verifyPackSignature(packBytes, sigText, c.env.TRUSTED_PUBLIC_KEYS);
+  if (!sig.ok) return c.json({ error: "bad_signature", detail: sig.reason }, 400);
+
+  let meta: { format?: unknown; version?: unknown };
+  try {
+    meta = JSON.parse(dec.decode(packBytes)) as typeof meta;
+  } catch {
+    return c.json({ error: "invalid_pack_json" }, 400);
+  }
+  if (meta === null || typeof meta !== "object" || meta.format !== 1 || !Number.isInteger(meta.version) || (meta.version as number) < 1) {
+    return c.json({ error: "invalid_pack_format" }, 400);
+  }
+  const version = meta.version as number;
+  const latest = await c.env.DB.prepare("SELECT MAX(version) AS v FROM packs").first<{ v: number | null }>();
+  if (latest?.v != null && version <= latest.v) {
+    return c.json({ error: "version_not_newer", latest: latest.v }, 409);
+  }
+
+  const prefix = `packs/${version}`;
+  await c.env.PACKS.put(`${prefix}/pack.json`, packBytes);
+  await c.env.PACKS.put(`${prefix}/pack.sig`, sigText);
+  const activate = c.req.query("activate") === "1";
+  const ins = c.env.DB.prepare("INSERT INTO packs (version, created_at, key_id, r2_key, active) VALUES (?, ?, ?, ?, 0)")
+    .bind(version, new Date().toISOString(), sig.keyId, prefix);
+  if (activate) {
+    await c.env.DB.batch([
+      ins,
+      c.env.DB.prepare("UPDATE packs SET active = (version = ?)").bind(version),
+    ]);
+  } else {
+    await ins.run();
+  }
+  await audit(c.env, c.get("actorEmail"), "pack.upload", { version, keyId: sig.keyId, activated: activate });
+  return c.json({ version, keyId: sig.keyId, active: activate }, 201);
+});
+
+app.post("/admin/packs/:version/activate", async (c) => {
+  const v = c.req.param("version");
+  if (!/^\d{1,9}$/.test(v)) return c.json({ error: "not_found" }, 404);
+  const version = Number(v);
+  const row = await c.env.DB.prepare("SELECT version FROM packs WHERE version = ?").bind(version).first();
+  if (!row) return c.json({ error: "not_found" }, 404);
+  const active = await c.env.DB.prepare("SELECT version FROM packs WHERE active = 1").first<{ version: number }>();
+  if (active && version < active.version) {
+    // العميل يرفض الأقدم من المثبّتة؛ الإرجاع = رفع إصدار جديد بمحتوى قديم.
+    return c.json({ error: "cannot_activate_older", active: active.version }, 409);
+  }
+  await c.env.DB.prepare("UPDATE packs SET active = (version = ?)").bind(version).run();
+  await audit(c.env, c.get("actorEmail"), "pack.activate", { version, previous: active?.version ?? null });
+  return c.json({ version, active: true });
+});
+
+app.get("/admin/audit", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, at, actor_email, action, details_json FROM audit_log ORDER BY id DESC LIMIT 200",
+  ).all<{ id: number; at: string; actor_email: string; action: string; details_json: string }>();
+  return c.json({
+    entries: results.map((r) => ({ id: r.id, at: r.at, actor: r.actor_email, action: r.action, details: JSON.parse(r.details_json) as unknown })),
+  });
+});
+
+app.get("/admin/overview", async (c) => {
+  const db = c.env.DB;
+  const total = await db.prepare("SELECT COUNT(*) AS n, COUNT(DISTINCT install_id) AS d FROM telemetry_events").first<{ n: number; d: number }>();
+  const installs = await db.prepare("SELECT COUNT(*) AS n FROM installs").first<{ n: number }>();
+  const group = async (col: string) => {
+    const { results } = await db
+      .prepare(`SELECT ${col} AS g, COUNT(*) AS n, COUNT(DISTINCT install_id) AS d FROM telemetry_events GROUP BY ${col} ORDER BY n DESC`)
+      .all<{ g: string | number; n: number; d: number }>();
+    return results.map((r) => ({ value: r.g, events: k(r.n), devices: k(r.d) }));
+  };
+  return c.json({
+    k: K,
+    installs: k(installs?.n ?? 0),
+    events: k(total?.n ?? 0),
+    reportingDevices: k(total?.d ?? 0),
+    byWindowsBuild: await group("windows_build"),
+    byAppVersion: await group("app_version"),
+    byPackVersion: await group("pack_version"),
+    byOutcome: await group("outcome"),
+  });
+});
+
+app.get("/admin/telemetry/by-brick", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT kind, id, windows_build, COUNT(*) AS n,
+            SUM(outcome = 'improved') AS ok, SUM(outcome = 'rolled_back') AS rolled_back
+       FROM (
+         SELECT 'recipe' AS kind, recipe_id AS id, windows_build, outcome FROM telemetry_events WHERE recipe_id IS NOT NULL
+         UNION ALL
+         SELECT 'brick', j.value, t.windows_build, t.outcome
+           FROM telemetry_events t, json_each(t.brick_ids) j
+       )
+      GROUP BY kind, id, windows_build
+      ORDER BY kind, id, windows_build`,
+  ).all<{ kind: string; id: string; windows_build: number; n: number; ok: number; rolled_back: number }>();
+  return c.json({
+    k: K,
+    rows: results.map((r) =>
+      r.n >= K
+        ? { kind: r.kind, id: r.id, windowsBuild: r.windows_build, n: r.n, success: r.ok, rolledBack: r.rolled_back }
+        : { kind: r.kind, id: r.id, windowsBuild: r.windows_build, n: "<5" as const },
+    ),
+  });
+});
+
+export default app;
