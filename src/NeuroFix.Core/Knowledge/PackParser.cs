@@ -120,18 +120,38 @@ internal static class PackParser
         return PackRejectReason.None;
     }
 
-    private static bool HasDuplicateProperties(JsonElement obj)
+    /// <summary>
+    /// مفتاح مكرر في **أي** كائن على أي عمق (القواعد، الشروط، الإيقاف، الوصفات...) = حزمة معطوبة:
+    /// قارئان مختلفان قد يختاران قيمتين مختلفتين للمفتاح نفسه. العمق محدود بـ MaxDepth.
+    /// </summary>
+    private static bool HasDuplicateProperties(JsonElement el)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var p in obj.EnumerateObject())
+        switch (el.ValueKind)
         {
-            if (!seen.Add(p.Name))
-            {
-                return true;
-            }
-        }
+            case JsonValueKind.Object:
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var p in el.EnumerateObject())
+                {
+                    if (!seen.Add(p.Name) || HasDuplicateProperties(p.Value))
+                    {
+                        return true;
+                    }
+                }
 
-        return false;
+                return false;
+            case JsonValueKind.Array:
+                foreach (var item in el.EnumerateArray())
+                {
+                    if (HasDuplicateProperties(item))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            default:
+                return false;
+        }
     }
 
     private static bool TryGetInt(JsonElement el, string name, out int value)

@@ -23,6 +23,25 @@ public class PackVerifierTests
         Assert.Equal("اختبار", result.Pack.Notes);
     }
 
+    [Theory]
+    [InlineData("\"suspended\": { \"brickIds\": [ \"perf.clean_temp\" ], \"recipeIds\": [],", "\"suspended\": { \"brickIds\": [ \"perf.clean_temp\" ], \"brickIds\": [], \"recipeIds\": [],")]
+    [InlineData("\"id\":\"perf.disk_full\",", "\"id\":\"perf.disk_full\",\"id\":\"perf.other\",")]
+    [InlineData("\"weight\":1.0}", "\"weight\":1.0,\"weight\":0.0}")]
+    [InlineData("\"recipes\": [],", "\"recipes\": [ { \"id\": \"r1\", \"steps\": [ { \"brick\": \"a\", \"brick\": \"b\" } ] } ],")]
+    public void Duplicate_keys_rejected_at_any_depth(string find, string replace)
+    {
+        using var signer = new TestSigner();
+        var text = Encoding.UTF8.GetString(PackJson.Make(version: 5, suspendedBrick: "perf.clean_temp"));
+        Assert.Contains(find, text, StringComparison.Ordinal);
+        var pack = Encoding.UTF8.GetBytes(text.Replace(find, replace, StringComparison.Ordinal));
+
+        var result = PackVerifier.Verify(pack, signer.Sign(pack), [signer.Trusted], installedVersion: 1, PackJson.AppVersion);
+
+        Assert.False(result.Ok);
+        Assert.Equal(PackRejectReason.Malformed, result.Reason);
+        Assert.Null(result.Pack);
+    }
+
     [Fact]
     public void One_byte_change_fails()
     {
