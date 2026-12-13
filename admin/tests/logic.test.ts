@@ -91,7 +91,7 @@ function fakeServer() {
       installs: 120,
       events: 80,
       reportingDevices: "<5",
-      byWindowsBuild: [{ value: 26100, events: 50, devices: 7 }, { value: 19045, events: "<5", devices: "<5" }],
+      byWindowsBuild: [{ value: 26100, events: 50, devices: 7 }, { value: "other", events: 9, devices: 5 }],
       byAppVersion: [],
       byPackVersion: [],
       byOutcome: [{ value: "improved", events: 60, devices: 6 }, { value: "rolled_back", events: "<5", devices: "<5" }],
@@ -106,7 +106,7 @@ function fakeServer() {
       k: 5,
       rows: [
         { kind: "brick", id: "perf.clean_temp", windowsBuild: 26100, n: 10, success: 9, rolledBack: 1 },
-        { kind: "brick", id: "perf.clean_temp", windowsBuild: 19045, n: "<5" },
+        { kind: "brick", id: "perf.clean_temp", windowsBuild: "other", n: 6, devices: 5, success: 3, rolledBack: 0 },
       ],
     },
   };
@@ -128,7 +128,8 @@ describe("مطابقة ردود السيرفر", () => {
     expect(o.outcomes.improved).toBe(60);
     expect(o.outcomes.rolled_back).toBe("<5");
     expect(o.outcomes.worse).toBe(0);
-    expect(o.windowsBuilds).toEqual([{ build: "26100", devices: 7 }, { build: "19045", devices: "<5" }]);
+    // مجموعة «other» (أبنية بأقل من 5 أجهزة مدموجة) تُعرض «أخرى» بلا قيمتها الأصلية.
+    expect(o.windowsBuilds).toEqual([{ build: "26100", devices: 7 }, { build: "أخرى", devices: 5 }]);
     expect(await api.listPacks()).toEqual([
       { version: 4, createdAt: "2026-12-13T00:00:00Z", keyId: "a1b2c3d4", active: true },
       { version: 3, createdAt: "2026-12-12T00:00:00Z", keyId: "a1b2c3d4", active: false },
@@ -138,7 +139,7 @@ describe("مطابقة ردود السيرفر", () => {
     expect(flags.suspended.brickIds).toEqual(["perf.clean_temp"]);
     const rows = await api.byBrick();
     expect(rows[0]).toEqual({ id: "perf.clean_temp", kind: "brick", windowsBuild: "26100", n: 10, improved: 9, rolledBack: 1 });
-    expect(rows[1]).toMatchObject({ n: "<5", improved: "<5", rolledBack: "<5" });
+    expect(rows[1]).toMatchObject({ windowsBuild: "أخرى", n: 6, improved: 3, rolledBack: 0 });
     expect(formatRatio(rows[0]!.improved, rows[0]!.n)).toBe(`${LRI}90%${PDI}`);
     const audit = await api.audit();
     expect(audit[0]!.detail).toContain("a1b2c3d4");

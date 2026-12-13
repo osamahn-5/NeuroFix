@@ -240,48 +240,84 @@ app.get("/admin/audit", async (c) => {
   });
 });
 
+/** اسم مجموعة «أخرى»: تُدمج فيها كل مجموعة أجهزتها المميّزة أقل من K، ولا تظهر قيمتها الأصلية أبداً. */
+const OTHER = "other" as const;
+const GROUP_COLS = new Set(["windows_build", "app_version", "pack_version", "outcome"]);
+
+/**
+ * تجميع بحدّ إخفاء الهوية k على **الأجهزة المميّزة** (لا عدد الأحداث):
+ * كل مجموعة بأقل من K جهازاً تُدمج في «أخرى»، و«أخرى» نفسها تُحذف إن قلّت أجهزتها عن K.
+ */
+async function groupK(db: D1Database, col: string): Promise<{ value: string | number; events: number; devices: number }[]> {
+  if (!GROUP_COLS.has(col)) throw new Error("bad group column");
+  const { results } = await db
+    .prepare(
+      `WITH g AS (SELECT ${col} AS g, COUNT(DISTINCT install_id) AS d FROM telemetry_events GROUP BY ${col})
+       SELECT (g.d >= ?1) AS shown, CASE WHEN g.d >= ?1 THEN t.${col} END AS g,
+              COUNT(*) AS n, COUNT(DISTINCT t.install_id) AS d
+         FROM telemetry_events t JOIN g ON t.${col} IS g.g
+        GROUP BY 1, 2
+       HAVING COUNT(DISTINCT t.install_id) >= ?1
+        ORDER BY shown DESC, n DESC`,
+    )
+    .bind(K)
+    .all<{ shown: number; g: string | number | null; n: number; d: number }>();
+  return results.map((r) => ({ value: r.shown ? (r.g as string | number) : OTHER, events: r.n, devices: r.d }));
+}
+
 app.get("/admin/overview", async (c) => {
   const db = c.env.DB;
   const total = await db.prepare("SELECT COUNT(*) AS n, COUNT(DISTINCT install_id) AS d FROM telemetry_events").first<{ n: number; d: number }>();
   const installs = await db.prepare("SELECT COUNT(*) AS n FROM installs").first<{ n: number }>();
-  const group = async (col: string) => {
-    const { results } = await db
-      .prepare(`SELECT ${col} AS g, COUNT(*) AS n, COUNT(DISTINCT install_id) AS d FROM telemetry_events GROUP BY ${col} ORDER BY n DESC`)
-      .all<{ g: string | number; n: number; d: number }>();
-    return results.map((r) => ({ value: r.g, events: k(r.n), devices: k(r.d) }));
-  };
+  const d = total?.d ?? 0;
   return c.json({
     k: K,
     installs: k(installs?.n ?? 0),
-    events: k(total?.n ?? 0),
-    reportingDevices: k(total?.d ?? 0),
-    byWindowsBuild: await group("windows_build"),
-    byAppVersion: await group("app_version"),
-    byPackVersion: await group("pack_version"),
-    byOutcome: await group("outcome"),
+    // عدد الأحداث يُعرض فقط إن جاءت من K أجهزة على الأقل.
+    events: d >= K ? (total?.n ?? 0) : "<5",
+    reportingDevices: k(d),
+    byWindowsBuild: await groupK(db, "windows_build"),
+    byAppVersion: await groupK(db, "app_version"),
+    byPackVersion: await groupK(db, "pack_version"),
+    byOutcome: await groupK(db, "outcome"),
   });
 });
 
+/**
+ * لكل لبنة/وصفة حسب بناء ويندوز. الحد k على الأجهزة المميّزة لكل صف:
+ * الأبنية بأقل من K جهازاً تُدمج في windowsBuild="other" لنفس اللبنة/الوصفة،
+ * وأي صف (بما فيه «أخرى») بأقل من K جهازاً لا يُعاد إطلاقاً.
+ */
 app.get("/admin/telemetry/by-brick", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT kind, id, windows_build, COUNT(*) AS n,
-            SUM(outcome = 'improved') AS ok, SUM(outcome = 'rolled_back') AS rolled_back
-       FROM (
-         SELECT 'recipe' AS kind, recipe_id AS id, windows_build, outcome FROM telemetry_events WHERE recipe_id IS NOT NULL
-         UNION ALL
-         SELECT 'brick', j.value, t.windows_build, t.outcome
-           FROM telemetry_events t, json_each(t.brick_ids) j
-       )
-      GROUP BY kind, id, windows_build
-      ORDER BY kind, id, windows_build`,
-  ).all<{ kind: string; id: string; windows_build: number; n: number; ok: number; rolled_back: number }>();
+    `WITH base AS (
+       SELECT 'recipe' AS kind, recipe_id AS id, windows_build, install_id, outcome FROM telemetry_events WHERE recipe_id IS NOT NULL
+       UNION ALL
+       SELECT 'brick', j.value, t.windows_build, t.install_id, t.outcome
+         FROM telemetry_events t, json_each(t.brick_ids) j
+     ),
+     g AS (SELECT kind, id, windows_build, COUNT(DISTINCT install_id) AS d FROM base GROUP BY kind, id, windows_build)
+     SELECT b.kind AS kind, b.id AS id, (g.d >= ?1) AS shown, CASE WHEN g.d >= ?1 THEN b.windows_build END AS wb,
+            COUNT(*) AS n, COUNT(DISTINCT b.install_id) AS d,
+            SUM(b.outcome = 'improved') AS ok, SUM(b.outcome = 'rolled_back') AS rolled_back
+       FROM base b JOIN g ON g.kind = b.kind AND g.id = b.id AND g.windows_build = b.windows_build
+      GROUP BY b.kind, b.id, 3, 4
+     HAVING COUNT(DISTINCT b.install_id) >= ?1
+      ORDER BY b.kind, b.id, shown DESC, wb`,
+  )
+    .bind(K)
+    .all<{ kind: string; id: string; shown: number; wb: number | null; n: number; d: number; ok: number; rolled_back: number }>();
   return c.json({
     k: K,
-    rows: results.map((r) =>
-      r.n >= K
-        ? { kind: r.kind, id: r.id, windowsBuild: r.windows_build, n: r.n, success: r.ok, rolledBack: r.rolled_back }
-        : { kind: r.kind, id: r.id, windowsBuild: r.windows_build, n: "<5" as const },
-    ),
+    rows: results.map((r) => ({
+      kind: r.kind,
+      id: r.id,
+      windowsBuild: r.shown ? (r.wb as number) : OTHER,
+      n: r.n,
+      devices: r.d,
+      success: r.ok,
+      rolledBack: r.rolled_back,
+    })),
   });
 });
 

@@ -40,6 +40,9 @@ export class ApiError extends Error {
 export const FLAGS_TTL_SECONDS = 60;
 const OUTCOMES: Outcome[] = ["improved", "no_change", "worse", "inconclusive", "failed", "rolled_back"];
 const MAX_DETAIL = 300;
+/** السيرفر يدمج المجموعات التي تقل أجهزتها عن k في «other» ولا يكشف قيمتها. */
+export const OTHER_LABEL = "أخرى";
+const groupLabel = (v: unknown): string => (v === "other" ? OTHER_LABEL : String(v));
 
 // ───── محوّلات: شكل السيرفر ← نموذج العرض (مُصدَّرة للاختبار) ─────
 
@@ -53,7 +56,7 @@ export function fromWireOverview(w: WireOverview): Overview {
     events: w.events,
     reportingDevices: w.reportingDevices,
     outcomes,
-    windowsBuilds: (w.byWindowsBuild ?? []).map((g) => ({ build: String(g.value), devices: g.devices })),
+    windowsBuilds: (w.byWindowsBuild ?? []).map((g) => ({ build: groupLabel(g.value), devices: g.devices })),
   };
 }
 
@@ -81,7 +84,7 @@ export function fromWireByBrick(w: WireByBrick): ByBrickRow[] {
   return (w.rows ?? []).map((r) => ({
     id: r.id,
     kind: r.kind,
-    windowsBuild: String(r.windowsBuild),
+    windowsBuild: groupLabel(r.windowsBuild),
     n: r.n,
     improved: r.success ?? "<5",
     rolledBack: r.rolledBack ?? "<5",

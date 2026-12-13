@@ -128,18 +128,41 @@ describe("flags + audit + overview", () => {
 
   it("overview_hides_groups_under_5", async () => {
     await env.DB.exec("DELETE FROM telemetry_events");
-    const { installId, token } = await newInstall();
-    const ev = (build: number) => validEvent(installId, { windowsBuild: build, recipeId: "rec-o", brickIds: ["brk-o"] });
-    expect((await postEvents(token, [ev(19045), ev(19045), ev(19045)])).status).toBe(204);
-    expect((await postEvents(token, Array.from({ length: 5 }, () => ev(26100)))).status).toBe(204);
-    const o = (await (await admin("/admin/overview")).json()) as { byWindowsBuild: { value: number; events: number | string }[]; events: number | string };
-    expect(o.byWindowsBuild.find((g) => g.value === 19045)?.events).toBe("<5");
-    expect(o.byWindowsBuild.find((g) => g.value === 26100)?.events).toBe(5);
-    expect(o.events).toBe(8);
-    const b = (await (await admin("/admin/telemetry/by-brick")).json()) as { rows: { kind: string; id: string; windowsBuild: number; n: number | string; success?: number }[] };
-    expect(b.rows.find((r) => r.kind === "brick" && r.windowsBuild === 19045)?.n).toBe("<5");
+    const ev = (id: string, build: number) => validEvent(id, { windowsBuild: build, recipeId: "rec-o", brickIds: ["brk-o"] });
+    // جهاز واحد يرسل 5 أحداث على بناء نادر: يجب ألا يظهر بناؤه أبداً (k على الأجهزة لا الأحداث).
+    const lone = await newInstall();
+    expect((await postEvents(lone.token, Array.from({ length: 5 }, () => ev(lone.installId, 11111)))).status).toBe(204);
+    const o1 = (await (await admin("/admin/overview")).json()) as { byWindowsBuild: unknown[]; events: number | string; reportingDevices: number | string };
+    expect(o1.byWindowsBuild).toEqual([]);
+    expect(o1.events).toBe("<5");
+    expect(o1.reportingDevices).toBe("<5");
+    const b1 = await (await admin("/admin/telemetry/by-brick")).text();
+    expect(b1).not.toContain("11111");
+    expect((JSON.parse(b1) as { rows: unknown[] }).rows).toEqual([]);
+
+    // 5 أجهزة على 26100 (تظهر)، و4 أجهزة على أبنية نادرة مختلفة + الجهاز الأول = «أخرى» بـ 5 أجهزة.
+    for (let i = 0; i < 5; i++) {
+      const d = await newInstall();
+      expect((await postEvents(d.token, [ev(d.installId, 26100)])).status).toBe(204);
+    }
+    for (let i = 1; i <= 4; i++) {
+      const d = await newInstall();
+      expect((await postEvents(d.token, [ev(d.installId, 30000 + i)])).status).toBe(204);
+    }
+    const oText = await (await admin("/admin/overview")).text();
+    for (const rare of ["11111", "30001", "30002", "30003", "30004"]) expect(oText).not.toContain(rare);
+    const o = JSON.parse(oText) as { byWindowsBuild: { value: number | string; events: number; devices: number }[]; events: number | string };
+    expect(o.byWindowsBuild).toEqual([
+      { value: 26100, events: 5, devices: 5 },
+      { value: "other", events: 9, devices: 5 },
+    ]);
+    expect(o.events).toBe(14);
+    const bText = await (await admin("/admin/telemetry/by-brick")).text();
+    for (const rare of ["11111", "30001", "30002", "30003", "30004"]) expect(bText).not.toContain(rare);
+    const b = JSON.parse(bText) as { rows: { kind: string; id: string; windowsBuild: number | string; n: number; devices: number; success: number }[] };
     const big = b.rows.find((r) => r.kind === "recipe" && r.windowsBuild === 26100);
-    expect(big?.n).toBe(5);
-    expect(big?.success).toBe(5);
+    expect(big).toMatchObject({ n: 5, devices: 5, success: 5 });
+    expect(b.rows.find((r) => r.kind === "brick" && r.windowsBuild === "other")).toMatchObject({ n: 9, devices: 5 });
+    expect(b.rows.every((r) => r.devices >= 5)).toBe(true);
   });
 });

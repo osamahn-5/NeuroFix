@@ -91,5 +91,5 @@ export interface WireAudit {
 }
 export interface WireByBrick {
   k: number;
-  rows: { kind: "brick" | "recipe"; id: string; windowsBuild: number; n: Count; success?: number; rolledBack?: number }[];
+  rows: { kind: "brick" | "recipe"; id: string; windowsBuild: number | "other"; n: Count; devices?: number; success?: number; rolledBack?: number }[];
 }
