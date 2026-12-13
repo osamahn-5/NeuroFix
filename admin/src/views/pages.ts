@@ -64,7 +64,7 @@ export const overview: Page = async (api) => {
       stat("التثبيتات", formatCount(o.installs)),
       stat("النشطون اليوم", formatCount(o.activeToday)),
       stat("أحدث حزمة معرفة", `v${o.latestPackVersion}`),
-      stat("عناصر موقوفة", formatCount(o.suspendedCount), o.suspendedCount > 0 ? "amber" : ""),
+      stat("عناصر موقوفة", String(o.suspendedCount), o.suspendedCount > 0 ? "amber" : ""),
     ),
     h("div", { class: "panel" }, h("h2", {}, "نتائج الإصلاحات المقيسة"), bar, legend),
     h("div", { class: "panel" }, h("h2", {}, "إصدارات ويندوز"), builds),
