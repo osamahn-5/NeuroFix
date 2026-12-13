@@ -22,6 +22,12 @@ public static class CloudSetup
         return v is null ? "0.1.0" : v.ToString(3);
     }
 
+    /// <summary>
+    /// معالج HTTP للإنتاج: بلا تحويلات تلقائية (redirect) — أي 3xx يُعامل كفشل، فلا يمكن
+    /// تحويل الطلبات إلى خادم أو مخطط آخر (مثل http).
+    /// </summary>
+    public static HttpClientHandler CreateHttpHandler() => new() { AllowAutoRedirect = false };
+
     /// <summary>ينشئ مزامنة المعرفة. <paramref name="baseUrl"/> = null ← بلا شبكة إطلاقاً.</summary>
     public static KnowledgeSync CreateSync(string dataDirectory, IConsentStore consent, Uri? baseUrl = null, HttpMessageHandler? handler = null)
     {
@@ -36,9 +42,14 @@ public static class CloudSetup
             return new KnowledgeSync(store, client: null, flags: null, consent, cloudStateDirectory: null, appVersion);
         }
 
+        if (!CloudClient.IsHttpsBaseUrl(url))
+        {
+            throw new ArgumentException("عنوان السيرفر يجب أن يكون مطلقاً وبـ https.", nameof(baseUrl));
+        }
+
         var cloudDir = Path.Combine(dataDirectory, "cloud");
         Directory.CreateDirectory(cloudDir);
-        var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        var http = handler is null ? new HttpClient(CreateHttpHandler(), disposeHandler: true) : new HttpClient(handler, disposeHandler: false);
         var client = new CloudClient(http, new CloudOptions(url, RequestTimeout), cloudDir, consent);
         var flags = new CachedFlags(client, cloudDir);
         return new KnowledgeSync(store, client, flags, consent, cloudDir, appVersion);

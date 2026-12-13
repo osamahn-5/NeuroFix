@@ -32,6 +32,11 @@ public sealed class CloudClient : ICloudClient
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(consent);
+        if (!IsHttpsBaseUrl(options.BaseUrl))
+        {
+            throw new ArgumentException("عنوان السيرفر يجب أن يكون مطلقاً وبـ https.", nameof(options));
+        }
+
         _http = http;
         _options = options;
         _identity = new InstallIdentity(stateDirectory);
@@ -39,6 +44,12 @@ public sealed class CloudClient : ICloudClient
         _time = time ?? TimeProvider.System;
         _log = log ?? (_ => { });
     }
+
+    /// <summary>العنوان الأساسي المقبول: مطلق وبمخطط https فقط (لا http ولا مخططات أخرى).</summary>
+    public static bool IsHttpsBaseUrl(Uri? url) =>
+        url is { IsAbsoluteUri: true }
+        && string.Equals(url.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrEmpty(url.Host);
 
     public async Task<string?> EnsureInstallTokenAsync(CancellationToken ct)
     {

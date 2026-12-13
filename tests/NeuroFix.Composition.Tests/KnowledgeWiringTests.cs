@@ -110,6 +110,18 @@ public sealed class KnowledgeWiringTests : IDisposable
     }
 
     [Fact]
+    public void Cloud_setup_requires_https_and_disables_redirects()
+    {
+        Assert.Throws<ArgumentException>(() => CloudSetup.CreateSync(_dir, new MemoryConsent(false), new Uri("http://api.example.test/")));
+
+        using var handler = CloudSetup.CreateHttpHandler();
+        Assert.False(handler.AllowAutoRedirect);
+
+        using var ok = CloudSetup.CreateSync(_dir, new MemoryConsent(false), new Uri("https://api.example.test/"), handler);
+        Assert.Equal(BaselinePack.Load().Version, ok.PackVersion);
+    }
+
+    [Fact]
     public async Task Suspended_brick_rejects_whole_plan_before_any_execution()
     {
         var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with { Suspensions = new FixedSuspensions(PerformanceBrickIds.SetPowerPlan) };

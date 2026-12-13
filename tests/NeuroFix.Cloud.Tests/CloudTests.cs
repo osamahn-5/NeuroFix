@@ -100,6 +100,38 @@ public class CloudTests
         Assert.False(await client.SendTelemetryAsync([Samples.Event()!], CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData("http://api.example.test/")]
+    [InlineData("ftp://api.example.test/")]
+    [InlineData("file:///C:/x/")]
+    public void Non_https_base_url_is_rejected(string url)
+    {
+        using var dir = new TempDir();
+        using var handler = new FakeHandler(_ => FakeHandler.Json("{}"));
+        using var http = new HttpClient(handler);
+        Assert.False(CloudClient.IsHttpsBaseUrl(new Uri(url)));
+        Assert.Throws<ArgumentException>(() =>
+            new CloudClient(http, new CloudOptions(new Uri(url), TimeSpan.FromSeconds(5)), dir.Path, new MemoryConsent()));
+        Assert.False(CloudClient.IsHttpsBaseUrl(new Uri("/relative", UriKind.Relative)));
+        Assert.True(CloudClient.IsHttpsBaseUrl(new Uri("https://api.example.test/")));
+    }
+
+    [Fact]
+    public async Task Redirect_is_not_followed_and_returns_null()
+    {
+        using var dir = new TempDir();
+        using var handler = new FakeHandler(_ =>
+        {
+            var r = new HttpResponseMessage(HttpStatusCode.Found);
+            r.Headers.Location = new Uri("http://evil.example/v1/flags");
+            return r;
+        });
+        var client = Samples.Client(handler, dir.Path);
+
+        Assert.Null(await client.GetFlagsAsync(CancellationToken.None));
+        Assert.Single(handler.Requests);
+    }
+
     [Fact]
     public async Task Malformed_json_and_server_errors_return_null()
     {
