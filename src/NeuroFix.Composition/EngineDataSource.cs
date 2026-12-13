@@ -34,6 +34,12 @@ public sealed record EngineDependencies(
     /// <summary>قائمة الإيقاف (الحزمة + السيرفر). تُفحص قبل المدقق وقبل أي تنفيذ.</summary>
     public ISuspensionSource? Suspensions { get; init; }
 
+    /// <summary>
+    /// معرّف الوصفة التي أنتجت الخطة (null = خطة من التشخيص لا من وصفة). وصفة موقوفة في
+    /// <see cref="Suspensions"/> ترفض الخطة كاملة تماماً كاللبنة الموقوفة.
+    /// </summary>
+    public Func<FixPlan, string?>? RecipeIdOf { get; init; }
+
     /// <summary>يُستدعى بعد كل خطة منفّذة فعلاً (للقياس المجهول بموافقة). لا يُستدعى للتجربة الجافة.</summary>
     public Action<PlanReport>? OnPlanFinished { get; init; }
 
@@ -180,7 +186,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
             }
 
             // قائمة الإيقاف (الحالية لحظة التنفيذ) قبل أي خطوة: لبنة موقوفة واحدة = رفض الخطة كاملة.
-            if (SuspendedStep(plan) is not null)
+            if (IsSuspended(plan))
             {
                 _scan = null;
                 return await RejectSuspendedAsync(plan).ConfigureAwait(false);
@@ -282,7 +288,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         var plan = PlanBuilder.Build("p" + Guid.NewGuid().ToString("N"), causes, evidence, _deps.Registry);
 
         // الإيقاف يُفحص قبل المدقق: خطة فيها لبنة موقوفة تبقى معروضة لكنها تُرفض كاملة عند التنفيذ.
-        if (plan.Steps.Count > 0 && SuspendedStep(plan) is null && !FixPlanValidator.Validate(plan, _deps.Registry).IsValid)
+        if (plan.Steps.Count > 0 && !IsSuspended(plan) && !FixPlanValidator.Validate(plan, _deps.Registry).IsValid)
         {
             // لا يُفترض أن يحدث (كل خطوة فُحصت عند البناء)، لكن أي شك = لا خطة.
             plan = plan with { Steps = [] };
@@ -293,16 +299,24 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
 
     // ---------- التنفيذ ----------
 
-    /// <summary>أول خطوة لبنتها موقوفة، أو null.</summary>
-    private FixStep? SuspendedStep(FixPlan plan)
+    /// <summary>هل في الخطة لبنة موقوفة، أو هل أنتجتها وصفة موقوفة؟</summary>
+    private bool IsSuspended(FixPlan plan)
     {
-        var suspended = _deps.Suspensions?.Current.BrickIds;
-        if (suspended is null || suspended.Count == 0)
+        var current = _deps.Suspensions?.Current;
+        if (current is null)
         {
-            return null;
+            return false;
         }
 
-        return plan.Steps.FirstOrDefault(s => suspended.Contains(s.BrickId, StringComparer.Ordinal));
+        if (current.RecipeIds.Count > 0
+            && _deps.RecipeIdOf?.Invoke(plan) is { } recipeId
+            && current.RecipeIds.Contains(recipeId, StringComparer.Ordinal))
+        {
+            return true;
+        }
+
+        return current.BrickIds.Count > 0
+            && plan.Steps.Any(s => current.BrickIds.Contains(s.BrickId, StringComparer.Ordinal));
     }
 
     private async Task<ResultModel> RejectSuspendedAsync(FixPlan plan)

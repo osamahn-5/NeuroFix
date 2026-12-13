@@ -55,7 +55,7 @@ public sealed class MemoryConsent(bool enabled) : IConsentStore
 
 public sealed class FixedSuspensions(params string[] brickIds) : ISuspensionSource
 {
-    public Suspensions Current { get; } = new(brickIds, []);
+    public Suspensions Current { get; init; } = new(brickIds, []);
 }
 
 public sealed class KnowledgeWiringTests : IDisposable
@@ -129,6 +129,46 @@ public sealed class KnowledgeWiringTests : IDisposable
         });
         Assert.All(result.Steps, s => Assert.False(s.Succeeded));
         Assert.Contains(result.Steps, s => s.Text.Contains("أوقف المطوّر", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Suspended_recipe_rejects_whole_plan_before_any_execution()
+    {
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with
+        {
+            Suspensions = new FixedSuspensions { Current = new Suspensions([], ["recipe.slow_boot"]) },
+            RecipeIdOf = _ => "recipe.slow_boot",
+        };
+        using var engine = new EngineDataSource(deps);
+
+        var plan = await engine.GetProposedPlanAsync(CancellationToken.None);
+        Assert.NotEmpty(plan.Steps);
+
+        var result = await engine.ExecuteProposedPlanAsync(dryRun: false, CancellationToken.None);
+
+        Assert.DoesNotContain(_calls, c => c.StartsWith("apply:", StringComparison.Ordinal));
+        Assert.NotEmpty(_log.Entries);
+        Assert.All(_log.Entries, e =>
+        {
+            Assert.Equal(AuditOutcome.Rejected, e.Outcome);
+            Assert.Equal(SuspensionKeys.SuspendedBrick, e.ReasonKey);
+        });
+        Assert.All(result.Steps, s => Assert.False(s.Succeeded));
+    }
+
+    [Fact]
+    public async Task Other_recipe_suspension_does_not_block_plan()
+    {
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with
+        {
+            Suspensions = new FixedSuspensions { Current = new Suspensions([], ["recipe.other"]) },
+            RecipeIdOf = _ => "recipe.slow_boot",
+        };
+        using var engine = new EngineDataSource(deps);
+
+        await engine.ExecuteProposedPlanAsync(dryRun: false, CancellationToken.None);
+
+        Assert.Contains(_calls, c => c.StartsWith("apply:", StringComparison.Ordinal));
     }
 
     [Fact]
