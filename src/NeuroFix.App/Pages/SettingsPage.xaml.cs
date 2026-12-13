@@ -8,13 +8,8 @@ public sealed partial class SettingsPage : Page
 {
     private const int FieldCount = 9;
 
-    /// <summary>موافقة مشاركة النتائج المجهولة (مطفأة افتراضياً)؛ تُحفظ في مجلد بيانات التطبيق. Task F يربط القياس بنفس الكائن.</summary>
-    internal static IConsentStore Consent { get; } = new FileConsentStore(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-        "NeuroFix",
-        "cloud"));
-
-    private readonly IConsentStore _consent = Consent;
+    /// <summary>نفس كائن الموافقة الذي يقرؤه المحرك قبل أي إرسال (AppServices.Consent).</summary>
+    private readonly IConsentStore _consent = AppServices.Consent;
     private bool _loading = true;
 
     public SettingsPage()

@@ -4,6 +4,7 @@
     <RootNamespace>NeuroFix.Composition</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\NeuroFix.Cloud\NeuroFix.Cloud.csproj" />
     <ProjectReference Include="..\NeuroFix.Core\NeuroFix.Core.csproj" />
     <ProjectReference Include="..\NeuroFix.Data\NeuroFix.Data.csproj" />
     <ProjectReference Include="..\NeuroFix.Presentation\NeuroFix.Presentation.csproj" />

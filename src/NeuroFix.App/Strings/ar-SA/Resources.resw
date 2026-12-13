@@ -180,6 +180,7 @@
   <data name="Msg_plan_empty" xml:space="preserve"><value>خطة فارغة</value></data>
   <data name="Msg_plan_too_many_steps" xml:space="preserve"><value>خطوات كثيرة جداً</value></data>
   <data name="Msg_plan_unknown_brick" xml:space="preserve"><value>ليست في مكتبة الإصلاحات الآمنة</value></data>
+  <data name="Msg_plan_suspended_brick" xml:space="preserve"><value>أوقف المطوّر هذا الإصلاح مؤقتاً حفاظاً على سلامة الأجهزة، فلم تُنفَّذ الخطة كلها</value></data>
   <data name="Msg_elevated_cancelled" xml:space="preserve"><value>لم تُمنح صلاحية المدير (أُلغيت نافذة ويندوز)</value></data>
   <data name="Msg_elevated_no_response" xml:space="preserve"><value>لم يصل رد من المساعد</value></data>
   <data name="Msg_elevated_helper_missing" xml:space="preserve"><value>ملف المساعد غير موجود بجانب التطبيق</value></data>

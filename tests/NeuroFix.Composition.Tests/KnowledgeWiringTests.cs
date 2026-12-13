@@ -1,0 +1,235 @@
+using System.Security.Cryptography;
+using System.Text;
+using NeuroFix.Cloud;
+using NeuroFix.Core.Contracts;
+using NeuroFix.Core.Diagnosis;
+using NeuroFix.Core.Knowledge;
+using NeuroFix.Core.Measurement;
+using NeuroFix.Sections.Performance.Fixes;
+using static NeuroFix.Composition.Tests.TestEngine;
+
+namespace NeuroFix.Composition.Tests;
+
+/// <summary>عميل سحابة وهمي يعدّ كل استدعاء (لا شبكة).</summary>
+public sealed class FakeCloudClient(string stateDirectory) : ICloudClient
+{
+    public List<string> Calls { get; } = [];
+
+    public List<TelemetryEvent> Sent { get; } = [];
+
+    public FlagsSnapshot? Flags { get; set; }
+
+    public (byte[] Pack, string Sig)? Pack { get; set; }
+
+    public Task<string?> EnsureInstallTokenAsync(CancellationToken ct)
+    {
+        Calls.Add("install");
+        new InstallIdentity(stateDirectory).Save("0f8fad5b-d9cb-469f-a165-70867728950e", "dG9rZW4tZm9yLXRlc3RzLW9ubHktMTIzNDU2Nzg=");
+        return Task.FromResult<string?>("dG9rZW4tZm9yLXRlc3RzLW9ubHktMTIzNDU2Nzg=");
+    }
+
+    public Task<FlagsSnapshot?> GetFlagsAsync(CancellationToken ct)
+    {
+        Calls.Add("flags");
+        return Task.FromResult(Flags);
+    }
+
+    public Task<(byte[] Pack, string Sig)?> DownloadLatestPackAsync(int installedVersion, CancellationToken ct)
+    {
+        Calls.Add("pack:" + installedVersion);
+        return Task.FromResult(Pack);
+    }
+
+    public Task<bool> SendTelemetryAsync(IReadOnlyList<TelemetryEvent> events, CancellationToken ct)
+    {
+        Calls.Add("telemetry");
+        Sent.AddRange(events);
+        return Task.FromResult(true);
+    }
+}
+
+public sealed class MemoryConsent(bool enabled) : IConsentStore
+{
+    public bool TelemetryEnabled { get; set; } = enabled;
+}
+
+public sealed class FixedSuspensions(params string[] brickIds) : ISuspensionSource
+{
+    public Suspensions Current { get; } = new(brickIds, []);
+}
+
+public sealed class KnowledgeWiringTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nf-wiring-" + Guid.NewGuid().ToString("N"));
+    private readonly List<string> _calls = [];
+    private readonly InMemoryAuditLog _log = new();
+
+    public KnowledgeWiringTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private static List<Evidence> SaverAndDisk() => [SystemDisk(95), Power("PowerSaver")];
+
+    private static EngineDependencies Deps(IReadOnlyList<Evidence> evidence, IFixRegistry registry, IAuditLog log, params IMetricSampler[] samplers) =>
+        new(new FakeScanner(evidence), Rules(), registry, log, new FakeLauncher(), samplers, TimeProvider.System, TimeSpan.Zero, ArabicText());
+
+    private KnowledgeSync Sync(FakeCloudClient client, bool consent, IReadOnlyList<TrustedKey>? keys = null)
+    {
+        var store = new KnowledgeStore(Path.Combine(_dir, "knowledge"), keys ?? [], "0.1.0");
+        var flags = new CachedFlags(client, _dir);
+        return new KnowledgeSync(store, client, flags, new MemoryConsent(consent), _dir, "0.1.0");
+    }
+
+    [Fact]
+    public async Task Engine_takes_rules_from_live_provider()
+    {
+        using var engine = new EngineDataSource(Deps(SaverAndDisk(), Registry(_calls), _log) { RulesProvider = () => [] });
+
+        var plan = await engine.GetProposedPlanAsync(CancellationToken.None);
+
+        Assert.Empty(plan.Steps);
+    }
+
+    [Fact]
+    public void Production_sync_uses_baseline_pack_rules_without_network()
+    {
+        // بلا عنوان سيرفر: لا عميل ولا شبكة، والقواعد من الحزمة المضمّنة (= ملف القواعد القديم).
+        using var sync = CloudSetup.CreateSync(_dir, new MemoryConsent(true));
+
+        Assert.Equal(BaselinePack.Load().Rules.Select(r => r.Id), sync.Rules.Select(r => r.Id));
+        Assert.Equal(Rules().Select(r => r.Id), sync.Rules.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task Suspended_brick_rejects_whole_plan_before_any_execution()
+    {
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) { Suspensions = new FixedSuspensions(PerformanceBrickIds.SetPowerPlan) };
+        using var engine = new EngineDataSource(deps);
+
+        var plan = await engine.GetProposedPlanAsync(CancellationToken.None);
+        Assert.NotEmpty(plan.Steps);
+
+        var result = await engine.ExecuteProposedPlanAsync(dryRun: false, CancellationToken.None);
+
+        Assert.DoesNotContain(_calls, c => c.StartsWith("apply:", StringComparison.Ordinal));
+        Assert.NotEmpty(_log.Entries);
+        Assert.All(_log.Entries, e =>
+        {
+            Assert.Equal(AuditOutcome.Rejected, e.Outcome);
+            Assert.Equal(SuspensionKeys.SuspendedBrick, e.ReasonKey);
+        });
+        Assert.All(result.Steps, s => Assert.False(s.Succeeded));
+        Assert.Contains(result.Steps, s => s.Text.Contains("أوقف المطوّر", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Plan_report_contains_ids_and_measured_numbers_only()
+    {
+        PlanReport? report = null;
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log, new FakeSampler(MetricKeys.FreeDiskMb, Direction.HigherIsBetter, 1000))
+        {
+            OnPlanFinished = r => report = r,
+        };
+        using var engine = new EngineDataSource(deps);
+
+        await engine.ExecuteProposedPlanAsync(dryRun: false, CancellationToken.None);
+
+        Assert.NotNull(report);
+        Assert.Contains("perf.power_saver", report.CauseIds);
+        Assert.Contains(PerformanceBrickIds.SetPowerPlan, report.BrickIds);
+        Assert.Single(report.Comparisons);
+        Assert.True(report.Applied > 0);
+    }
+
+    [Fact]
+    public async Task No_install_or_telemetry_call_when_consent_off()
+    {
+        var client = new FakeCloudClient(_dir);
+        using var sync = Sync(client, consent: false);
+
+        var sent = await sync.ReportAsync(Report(), CancellationToken.None);
+
+        Assert.False(sent);
+        Assert.Empty(client.Calls);
+    }
+
+    [Fact]
+    public async Task Telemetry_sent_with_consent_through_sanitizer()
+    {
+        var client = new FakeCloudClient(_dir);
+        using var sync = Sync(client, consent: true);
+
+        Assert.True(await sync.ReportAsync(Report(), CancellationToken.None));
+
+        Assert.Equal(["install", "telemetry"], client.Calls);
+        var e = Assert.Single(client.Sent);
+        Assert.Equal("0f8fad5b-d9cb-469f-a165-70867728950e", e.InstallId);
+        Assert.Equal("perf.disk_full+perf.power_saver", e.ProblemSignature);
+        Assert.Equal([PerformanceBrickIds.SetPowerPlan], e.BrickIds);
+        Assert.Equal(MetricKeys.FreeDiskMb, e.MetricKey);
+        Assert.Equal(TelemetryOutcome.Improved, e.Outcome);
+        Assert.Null(e.RecipeId);
+    }
+
+    [Fact]
+    public async Task Server_suspension_joins_pack_suspension_after_sync()
+    {
+        var client = new FakeCloudClient(_dir)
+        {
+            Flags = new FlagsSnapshot([PerformanceBrickIds.DisableStartup], [], new Dictionary<string, bool>(), "0.1.0", DateTimeOffset.UtcNow),
+        };
+        using var sync = Sync(client, consent: false);
+
+        await sync.SyncOnceAsync(CancellationToken.None);
+
+        Assert.Contains(PerformanceBrickIds.DisableStartup, sync.Current.BrickIds);
+        Assert.DoesNotContain("install", client.Calls);
+        Assert.DoesNotContain("telemetry", client.Calls);
+    }
+
+    [Fact]
+    public async Task Sync_installs_only_verified_newer_pack()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var spki = key.ExportSubjectPublicKeyInfo();
+        var keyId = Convert.ToHexStringLower(SHA256.HashData(spki))[..8];
+        var packJson = Encoding.UTF8.GetBytes(
+            "{\"format\":1,\"version\":5,\"createdAt\":\"2026-12-13T00:00:00Z\",\"minAppVersion\":\"0.1.0\",\"rules\":[],\"recipes\":[],"
+            + "\"suspended\":{\"brickIds\":[\"perf.clean_temp\"],\"recipeIds\":[]},\"notes\":\"\"}");
+        var sig = Convert.ToBase64String(key.SignData(packJson, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+        var sigJson = "{\"keyId\":\"" + keyId + "\",\"alg\":\"ES256\",\"sig\":\"" + sig + "\"}";
+
+        // معدّلة بايتاً واحداً: تُرفض ويبقى المضمّن.
+        var tampered = (byte[])packJson.Clone();
+        tampered[^3] = (byte)' ';
+        var client = new FakeCloudClient(_dir) { Pack = (tampered, sigJson) };
+        using (var sync = Sync(client, consent: false, [new TrustedKey(keyId, spki)]))
+        {
+            await sync.SyncOnceAsync(CancellationToken.None);
+            Assert.Equal(1, sync.PackVersion);
+        }
+
+        client.Pack = (packJson, sigJson);
+        using var sync2 = Sync(client, consent: false, [new TrustedKey(keyId, spki)]);
+        await sync2.SyncOnceAsync(CancellationToken.None);
+        Assert.Equal(5, sync2.PackVersion);
+        Assert.Empty(sync2.Rules);
+        Assert.Contains(PerformanceBrickIds.CleanTemp, sync2.Current.BrickIds);
+    }
+
+    private static PlanReport Report() => new(
+        ["perf.power_saver", "perf.disk_full"],
+        [PerformanceBrickIds.SetPowerPlan],
+        [new Comparison(new Metric(MetricKeys.FreeDiskMb, MetricKeys.UnitMb, Direction.HigherIsBetter), 1000, 1500, 50, Verdict.Improved)],
+        Applied: 1,
+        AutoRolledBack: false);
+}

@@ -180,6 +180,7 @@
   <data name="Msg_plan_empty" xml:space="preserve"><value>Empty plan</value></data>
   <data name="Msg_plan_too_many_steps" xml:space="preserve"><value>Too many steps</value></data>
   <data name="Msg_plan_unknown_brick" xml:space="preserve"><value>Not in the safe fix library</value></data>
+  <data name="Msg_plan_suspended_brick" xml:space="preserve"><value>The developer has temporarily suspended this fix for device safety, so the whole plan was not run</value></data>
   <data name="Msg_elevated_cancelled" xml:space="preserve"><value>Administrator permission was not granted</value></data>
   <data name="Msg_elevated_no_response" xml:space="preserve"><value>No response from the helper</value></data>
   <data name="Msg_elevated_helper_missing" xml:space="preserve"><value>The helper file is missing next to the app</value></data>
