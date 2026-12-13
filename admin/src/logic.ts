@@ -10,11 +10,18 @@ export function formatCount(c: Count | null | undefined): string {
   return new Intl.NumberFormat("ar-EG-u-nu-latn").format(c);
 }
 
-/** نسبة مئوية؛ تُخفى إذا أي من الطرفين تحت حد الخصوصية. */
+/** عزل اتجاه من اليسار لليمين (LRI … PDI): يبقى «9%» كما هو داخل نص عربي RTL ولا يظهر «%9». */
+export const LRI = "\u2066";
+export const PDI = "\u2069";
+export function ltr(text: string): string {
+  return `${LRI}${text}${PDI}`;
+}
+
+/** نسبة مئوية؛ تُخفى إذا أي من الطرفين تحت حد الخصوصية. الرقم و% معزولان باتجاه LTR. */
 export function formatRatio(part: Count, total: Count): string {
   if (typeof part !== "number" || typeof total !== "number") return "—";
   if (total < K_THRESHOLD || total === 0) return "—";
-  return `${Math.round((part / total) * 100)}%`;
+  return ltr(`${Math.round((part / total) * 100)}%`);
 }
 
 /** رسالة التأكيد قبل تغيير حالة لبنة/وصفة. */

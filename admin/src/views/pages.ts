@@ -8,6 +8,7 @@ import {
   formatCount,
   formatDate,
   formatRatio,
+  ltr,
   validatePackFiles,
   withBrickSuspended,
   withFlag,
@@ -32,12 +33,14 @@ function head(title: string, sub: string) {
 }
 
 export const overview: Page = async (api) => {
-  const o = await api.overview();
+  const [o, packs, flags] = await Promise.all([api.overview(), api.listPacks(), api.getFlags()]);
+  const active = packs.find((p) => p.active);
+  const suspendedCount = flags.suspended.brickIds.length + flags.suspended.recipeIds.length;
   const numeric = OUTCOMES.map((x) => ({ ...x, v: typeof o.outcomes[x.key] === "number" ? (o.outcomes[x.key] as number) : 0 }));
   const total = numeric.reduce((s, x) => s + x.v, 0);
   const bar = h("div", { class: "bar", role: "img", "aria-label": "توزيع نتائج الإصلاحات" });
   for (const x of numeric) {
-    if (x.v > 0) bar.append(h("span", { style: `flex:${x.v};background:${x.color}`, title: `${x.label}: ${x.v}` }));
+    if (x.v > 0) bar.append(h("span", { style: `flex:${x.v};background:${x.color}`, title: `${x.label}: ${formatRatio(x.v, total)}` }));
   }
   const legend = h("ul", { class: "legend" });
   for (const x of OUTCOMES) {
@@ -52,8 +55,8 @@ export const overview: Page = async (api) => {
       ),
     );
   }
-  const builds = h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "بناء ويندوز"), h("th", {}, "عدد التثبيتات"))), h("tbody", {}));
-  for (const b of o.windowsBuilds) builds.tBodyAdd(b.build, formatCount(b.installs));
+  const builds = h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "بناء ويندوز"), h("th", {}, "الأجهزة المُبلِغة"))), h("tbody", {}));
+  for (const b of o.windowsBuilds) builds.tBodyAdd(b.build, formatCount(b.devices));
   return h(
     "section",
     {},
@@ -62,9 +65,9 @@ export const overview: Page = async (api) => {
       "div",
       { class: "stats" },
       stat("التثبيتات", formatCount(o.installs)),
-      stat("النشطون اليوم", formatCount(o.activeToday)),
-      stat("أحدث حزمة معرفة", `v${o.latestPackVersion}`),
-      stat("عناصر موقوفة", String(o.suspendedCount), o.suspendedCount > 0 ? "amber" : ""),
+      stat("أجهزة أرسلت نتائج", formatCount(o.reportingDevices)),
+      stat("الحزمة الفعّالة", active ? ltr(`v${active.version}`) : "لا توجد"),
+      stat("عناصر موقوفة", String(suspendedCount), suspendedCount > 0 ? "amber" : ""),
     ),
     h("div", { class: "panel" }, h("h2", {}, "نتائج الإصلاحات المقيسة"), bar, legend),
     h("div", { class: "panel" }, h("h2", {}, "إصدارات ويندوز"), builds),
@@ -199,10 +202,9 @@ export const packsPage: Page = async (api) => {
       h(
         "tr",
         {},
-        h("td", {}, `v${p.version}`),
+        h("td", {}, ltr(`v${p.version}`)),
         h("td", {}, formatDate(p.createdAt)),
         h("td", {}, h("code", {}, p.keyId)),
-        h("td", {}, p.notes),
         h(
           "td",
           {},
@@ -245,7 +247,7 @@ export const packsPage: Page = async (api) => {
       "div",
       { class: "panel" },
       h("h2", {}, "الحزم المرفوعة"),
-      h("table", {}, h("thead", {}, h("tr", {}, ...["الإصدار", "تاريخ الإنشاء", "المفتاح", "ملاحظات", "الحالة"].map((t) => h("th", {}, t)))), tbody),
+      h("table", {}, h("thead", {}, h("tr", {}, ...["الإصدار", "تاريخ الرفع", "المفتاح", "الحالة"].map((t) => h("th", {}, t)))), tbody),
     ),
   );
 };

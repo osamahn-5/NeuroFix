@@ -14,9 +14,9 @@ export function mockApi(): AdminApi {
     ttlSeconds: 60,
   };
   let packs: PackSummary[] = [
-    { version: 3, createdAt: "2026-12-13T09:10:00Z", keyId: "a1b2c3d4", notes: "إضافة قاعدة تشخيص بطء الإقلاع", active: true },
-    { version: 2, createdAt: "2026-12-10T18:42:00Z", keyId: "a1b2c3d4", notes: "تعديل عتبات استهلاك الذاكرة", active: false },
-    { version: 1, createdAt: "2026-12-05T12:00:00Z", keyId: "a1b2c3d4", notes: "الحزمة الأولى (مطابقة للمضمّنة)", active: false },
+    { version: 3, createdAt: "2026-12-13T09:10:00Z", keyId: "a1b2c3d4", active: true },
+    { version: 2, createdAt: "2026-12-10T18:42:00Z", keyId: "a1b2c3d4", active: false },
+    { version: 1, createdAt: "2026-12-05T12:00:00Z", keyId: "a1b2c3d4", active: false },
   ];
   let audit: AuditEntry[] = [
     { id: 4, at: "2026-12-13T09:12:00Z", actor: "dev@neurofix.local", action: "pack.activate", detail: "الإصدار 3" },
@@ -42,15 +42,14 @@ export function mockApi(): AdminApi {
       await delay();
       return {
         installs: 1286,
-        activeToday: 342,
-        latestPackVersion: packs.find((p) => p.active)?.version ?? 0,
-        suspendedCount: flags.suspended.brickIds.length + flags.suspended.recipeIds.length,
+        events: 1060,
+        reportingDevices: 342,
         outcomes: { improved: 680, no_change: 211, worse: 14, inconclusive: 96, failed: 23, rolled_back: 36 },
         windowsBuilds: [
-          { build: "26100", installs: 611 },
-          { build: "22631", installs: 402 },
-          { build: "19045", installs: 268 },
-          { build: "17763", installs: "<5" },
+          { build: "26100", devices: 611 },
+          { build: "22631", devices: 402 },
+          { build: "19045", devices: 268 },
+          { build: "17763", devices: "<5" },
         ],
       };
     },
@@ -77,10 +76,9 @@ export function mockApi(): AdminApi {
       if (!check.ok) throw new ApiError(400, check.error ?? "ملف غير صالح");
       const latest = Math.max(...packs.map((p) => p.version));
       if (check.version! <= latest) throw new ApiError(409, `رقم الإصدار ${check.version} ليس أكبر من الأحدث (${latest}).`);
-      const notes = (JSON.parse(packJson) as { notes?: string }).notes ?? "";
-      packs = [{ version: check.version!, createdAt: new Date().toISOString(), keyId: check.keyId!, notes, active: false }, ...packs];
+      packs = [{ version: check.version!, createdAt: new Date().toISOString(), keyId: check.keyId!, active: false }, ...packs];
       log("pack.upload", `الإصدار ${check.version} · المفتاح ${check.keyId}`);
-      return { version: check.version!, keyId: check.keyId! };
+      return { version: check.version!, keyId: check.keyId!, active: false };
     },
     async activatePack(version) {
       await delay();

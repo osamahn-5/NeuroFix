@@ -13,13 +13,13 @@ export interface FlagsState {
   ttlSeconds: number;
 }
 
+/** نموذج العرض لنظرة عامة (يُبنى من ردّ GET /admin/overview عبر api.ts). */
 export interface Overview {
   installs: Count;
-  activeToday: Count;
-  latestPackVersion: number;
-  suspendedCount: number;
+  events: Count;
+  reportingDevices: Count;
   outcomes: Record<Outcome, Count>;
-  windowsBuilds: { build: string; installs: Count }[];
+  windowsBuilds: { build: string; devices: Count }[];
 }
 
 export type Outcome =
@@ -34,7 +34,6 @@ export interface PackSummary {
   version: number;
   createdAt: string;
   keyId: string;
-  notes: string;
   active: boolean;
 }
 
@@ -58,4 +57,39 @@ export interface ByBrickRow {
 export interface UploadResult {
   version: number;
   keyId: string;
+  active: boolean;
+}
+
+// ───── أشكال الردود كما يرسلها السيرفر حرفياً (server/src/index.ts) ─────
+
+export interface WireGroup {
+  value: string | number;
+  events: Count;
+  devices: Count;
+}
+export interface WireOverview {
+  k: number;
+  installs: Count;
+  events: Count;
+  reportingDevices: Count;
+  byWindowsBuild: WireGroup[];
+  byAppVersion: WireGroup[];
+  byPackVersion: WireGroup[];
+  byOutcome: WireGroup[];
+}
+/** GET/POST /admin/flags: بلا ttlSeconds (هذه في /v1/flags فقط). */
+export interface WireFlags {
+  suspended: Suspended;
+  flags: Record<string, boolean>;
+  minAppVersion: string;
+}
+export interface WirePacks {
+  packs: { version: number; created_at: string; key_id: string; active: number }[];
+}
+export interface WireAudit {
+  entries: { id: number; at: string; actor: string; action: string; details: unknown }[];
+}
+export interface WireByBrick {
+  k: number;
+  rows: { kind: "brick" | "recipe"; id: string; windowsBuild: number; n: Count; success?: number; rolledBack?: number }[];
 }
