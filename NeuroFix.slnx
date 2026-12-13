@@ -3,6 +3,7 @@
     <Project Path="src/NeuroFix.App/NeuroFix.App.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/NeuroFix.Cloud/NeuroFix.Cloud.csproj" />
     <Project Path="src/NeuroFix.Composition/NeuroFix.Composition.csproj" />
     <Project Path="src/NeuroFix.Core/NeuroFix.Core.csproj" />
     <Project Path="src/NeuroFix.Data/NeuroFix.Data.csproj" />
@@ -11,6 +12,7 @@
     <Project Path="src/NeuroFix.Sections.Performance/NeuroFix.Sections.Performance.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/NeuroFix.Cloud.Tests/NeuroFix.Cloud.Tests.csproj" />
     <Project Path="tests/NeuroFix.Composition.Tests/NeuroFix.Composition.Tests.csproj" />
     <Project Path="tests/NeuroFix.Core.Tests/NeuroFix.Core.Tests.csproj" />
     <Project Path="tests/NeuroFix.Data.Tests/NeuroFix.Data.Tests.csproj" />

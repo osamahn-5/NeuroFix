@@ -190,4 +190,23 @@
   <data name="Msg_elevated_too_large" xml:space="preserve"><value>Request too large</value></data>
   <data name="Msg_elevated_not_admin_step" xml:space="preserve"><value>Step does not need administrator rights</value></data>
   <data name="Msg_elevated_audit_unavailable" xml:space="preserve"><value>Audit log unavailable; nothing was done</value></data>
+  <data name="Settings_Privacy_Title" xml:space="preserve"><value>Privacy and sharing</value></data>
+  <data name="Settings_Telemetry_Toggle" xml:space="preserve"><value>Share anonymous results to improve fixes</value></data>
+  <data name="Settings_Telemetry_On" xml:space="preserve"><value>On</value></data>
+  <data name="Settings_Telemetry_Off" xml:space="preserve"><value>Off</value></data>
+  <data name="Settings_Telemetry_Hint" xml:space="preserve"><value>Off by default. When on, we send the result of each fix after it is actually measured, with nothing that identifies you, so we can learn which fixes really work. You can turn it off at any time.</value></data>
+  <data name="Settings_Telemetry_Details" xml:space="preserve"><value>What exactly do we send?</value></data>
+  <data name="Settings_Telemetry_DialogTitle" xml:space="preserve"><value>What exactly is sent?</value></data>
+  <data name="Settings_Telemetry_Intro" xml:space="preserve"><value>These are the only fields, and no other field is ever sent:</value></data>
+  <data name="Settings_Telemetry_F1" xml:space="preserve"><value>A random install ID, not tied to your name or account.</value></data>
+  <data name="Settings_Telemetry_F2" xml:space="preserve"><value>App version and knowledge pack version.</value></data>
+  <data name="Settings_Telemetry_F3" xml:space="preserve"><value>Windows build number only, and CPU architecture (such as x64).</value></data>
+  <data name="Settings_Telemetry_F4" xml:space="preserve"><value>Device class: laptop, desktop, or unknown.</value></data>
+  <data name="Settings_Telemetry_F5" xml:space="preserve"><value>Problem signature: rule and cause IDs only.</value></data>
+  <data name="Settings_Telemetry_F6" xml:space="preserve"><value>Fix recipe ID and version, or fix brick IDs.</value></data>
+  <data name="Settings_Telemetry_F7" xml:space="preserve"><value>Metric name and its value before and after the fix.</value></data>
+  <data name="Settings_Telemetry_F8" xml:space="preserve"><value>Fix outcome: improved, no change, worse, inconclusive, failed, or rolled back.</value></data>
+  <data name="Settings_Telemetry_F9" xml:space="preserve"><value>The day only, without the time.</value></data>
+  <data name="Settings_Telemetry_Never" xml:space="preserve"><value>We never send: file names, paths, user or computer names, network addresses, or file or log contents.</value></data>
+  <data name="Settings_Telemetry_Close" xml:space="preserve"><value>Close</value></data>
 </root>

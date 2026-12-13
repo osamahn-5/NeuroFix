@@ -190,4 +190,23 @@
   <data name="Msg_elevated_too_large" xml:space="preserve"><value>طلب كبير جداً</value></data>
   <data name="Msg_elevated_not_admin_step" xml:space="preserve"><value>خطوة لا تحتاج صلاحيات مدير</value></data>
   <data name="Msg_elevated_audit_unavailable" xml:space="preserve"><value>سجل التدقيق غير متاح؛ لم يُنفَّذ شيء</value></data>
+  <data name="Settings_Privacy_Title" xml:space="preserve"><value>الخصوصية والمشاركة</value></data>
+  <data name="Settings_Telemetry_Toggle" xml:space="preserve"><value>مشاركة نتائج مجهولة لتحسين الإصلاحات</value></data>
+  <data name="Settings_Telemetry_On" xml:space="preserve"><value>مفعّلة</value></data>
+  <data name="Settings_Telemetry_Off" xml:space="preserve"><value>متوقفة</value></data>
+  <data name="Settings_Telemetry_Hint" xml:space="preserve"><value>مطفأة افتراضياً. عند تفعيلها نرسل نتيجة كل إصلاح بعد قياسه فعلياً، دون أي معلومة تدل عليك، لنعرف أي الإصلاحات تنجح فعلاً. يمكنك إيقافها في أي وقت.</value></data>
+  <data name="Settings_Telemetry_Details" xml:space="preserve"><value>ماذا نرسل بالضبط؟</value></data>
+  <data name="Settings_Telemetry_DialogTitle" xml:space="preserve"><value>ما الذي يُرسَل بالضبط؟</value></data>
+  <data name="Settings_Telemetry_Intro" xml:space="preserve"><value>هذه هي الحقول الوحيدة، ولا يُرسَل أي حقل غيرها:</value></data>
+  <data name="Settings_Telemetry_F1" xml:space="preserve"><value>معرّف تثبيت عشوائي لا يرتبط باسمك ولا بحسابك.</value></data>
+  <data name="Settings_Telemetry_F2" xml:space="preserve"><value>إصدار التطبيق وإصدار حزمة المعرفة.</value></data>
+  <data name="Settings_Telemetry_F3" xml:space="preserve"><value>رقم بناء ويندوز فقط، ومعمارية المعالج (مثل x64).</value></data>
+  <data name="Settings_Telemetry_F4" xml:space="preserve"><value>فئة الجهاز: محمول أو مكتبي أو غير معروف.</value></data>
+  <data name="Settings_Telemetry_F5" xml:space="preserve"><value>توقيع المشكلة: معرّفات قواعد وأسباب فقط.</value></data>
+  <data name="Settings_Telemetry_F6" xml:space="preserve"><value>معرّف وصفة الإصلاح وإصدارها، أو معرّفات لبنات الإصلاح.</value></data>
+  <data name="Settings_Telemetry_F7" xml:space="preserve"><value>اسم المقياس وقيمته قبل الإصلاح وبعده.</value></data>
+  <data name="Settings_Telemetry_F8" xml:space="preserve"><value>نتيجة الإصلاح: تحسّن، أو لا تغيّر، أو أسوأ، أو غير حاسمة، أو فشل، أو تراجع.</value></data>
+  <data name="Settings_Telemetry_F9" xml:space="preserve"><value>اليوم فقط، دون الساعة.</value></data>
+  <data name="Settings_Telemetry_Never" xml:space="preserve"><value>لا نرسل أبداً: أسماء ملفات، ولا مسارات، ولا أسماء مستخدمين أو أجهزة، ولا عناوين شبكة، ولا محتوى ملفات أو سجلات.</value></data>
+  <data name="Settings_Telemetry_Close" xml:space="preserve"><value>إغلاق</value></data>
 </root>

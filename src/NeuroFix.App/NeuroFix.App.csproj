@@ -27,6 +27,7 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <ProjectReference Include="..\NeuroFix.Presentation\NeuroFix.Presentation.csproj" />
     <ProjectReference Include="..\NeuroFix.Composition\NeuroFix.Composition.csproj" />
+    <ProjectReference Include="..\NeuroFix.Cloud\NeuroFix.Cloud.csproj" />
     <!--
       المساعد بصلاحيات مدير: لا يُستخدم كمكتبة، بل يُبنى ذاتي الاحتواء لـ win-x64 (مثل التطبيق)
       ثم تُنسخ ملفاته بجانب NeuroFix.App.exe (انظر الهدف CopyElevatedHelper أدناه).
