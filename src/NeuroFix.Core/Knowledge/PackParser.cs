@@ -17,6 +17,13 @@ internal static class PackParser
     public static PackRejectReason TryParse(ReadOnlyMemory<byte> json, out KnowledgePack? pack)
     {
         pack = null;
+
+        // علامة BOM في بداية الملف (يضيفها بعض المحررين) لا تغيّر المعنى؛ التوقيع يشملها أصلاً لأنه على البايتات الخام.
+        if (json.Span.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
+        {
+            json = json[3..];
+        }
+
         try
         {
             using var doc = JsonDocument.Parse(json, Options);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using NeuroFix.Core.Diagnosis;
 using NeuroFix.Core.Knowledge;
@@ -6,7 +7,7 @@ namespace NeuroFix.Core.Tests.Knowledge;
 
 public sealed class KnowledgeStoreTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nf-store-" + Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nf-store-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
 
     public void Dispose()
     {

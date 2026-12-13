@@ -179,6 +179,15 @@ public class PackVerifierTests
     }
 
     [Fact]
+    public void Pack_with_utf8_bom_verifies()
+    {
+        using var signer = new TestSigner();
+        var pack = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(PackJson.Make(version: 5)).ToArray();
+
+        Assert.True(PackVerifier.Verify(pack, signer.Sign(pack), [signer.Trusted], 1, PackJson.AppVersion).Ok);
+    }
+
+    [Fact]
     public void Key_id_is_first_8_hex_of_spki_sha256()
     {
         using var signer = new TestSigner();
