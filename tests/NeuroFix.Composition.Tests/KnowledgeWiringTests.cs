@@ -266,6 +266,49 @@ public sealed class KnowledgeWiringTests : IDisposable
         Assert.Contains(PerformanceBrickIds.CleanTemp, sync2.Current.BrickIds);
     }
 
+    [Fact]
+    public async Task Unsigned_flags_file_can_only_add_suspensions_never_enable()
+    {
+        // حزمة موقّعة v5 توقف CleanTemp وقواعدها فارغة.
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var spki = key.ExportSubjectPublicKeyInfo();
+        var keyId = Convert.ToHexStringLower(SHA256.HashData(spki))[..8];
+        var packJson = Encoding.UTF8.GetBytes(
+            "{\"format\":1,\"version\":5,\"createdAt\":\"2026-12-13T00:00:00Z\",\"minAppVersion\":\"0.1.0\",\"rules\":[],\"recipes\":[],"
+            + "\"suspended\":{\"brickIds\":[\"perf.clean_temp\"],\"recipeIds\":[\"recipe.pack\"]},\"notes\":\"\"}");
+        var sig = Convert.ToBase64String(key.SignData(packJson, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+        var sigJson = "{\"keyId\":\"" + keyId + "\",\"alg\":\"ES256\",\"sig\":\"" + sig + "\"}";
+        var keys = new[] { new TrustedKey(keyId, spki) };
+        using (var first = Sync(new FakeCloudClient(_dir) { Pack = (packJson, sigJson) }, consent: false, keys))
+        {
+            await first.SyncOnceAsync(CancellationToken.None);
+            Assert.Equal(5, first.PackVersion);
+        }
+
+        // flags.json غير موقّع: مهاجم محلي يكتب فيه إيقافاً فارغاً، وأعلاماً «تفعّل» كل شيء،
+        // وحداً أدنى للإصدار مختلفاً — ويضيف إيقافاً واحداً.
+        var forged = new FlagsSnapshot(
+            [PerformanceBrickIds.DisableStartup],
+            [],
+            new Dictionary<string, bool> { ["telemetry"] = true, ["allow_all"] = true, ["perf.clean_temp"] = true },
+            "0.0.0",
+            DateTimeOffset.UtcNow);
+        File.WriteAllText(Path.Combine(_dir, "flags.json"), System.Text.Json.JsonSerializer.Serialize(forged));
+
+        var offline = new FakeCloudClient(_dir); // لا أعلام ولا حزمة من السيرفر
+        using var sync = Sync(offline, consent: false, keys);
+
+        // الأعلام قُرئت من القرص فعلاً (الإيقاف المضاف ظاهر)...
+        Assert.Contains(PerformanceBrickIds.DisableStartup, sync.Current.BrickIds);
+        // ...لكنها لا ترفع إيقاف الحزمة الموقّعة، ولا تغيّر القواعد أو الإصدار، ولا تشغّل القياس.
+        Assert.Contains(PerformanceBrickIds.CleanTemp, sync.Current.BrickIds);
+        Assert.Contains("recipe.pack", sync.Current.RecipeIds);
+        Assert.Equal(5, sync.PackVersion);
+        Assert.Empty(sync.Rules);
+        Assert.False(await sync.ReportAsync(Report(), CancellationToken.None));
+        Assert.Empty(offline.Calls);
+    }
+
     private static PlanReport Report() => new(
         ["perf.power_saver", "perf.disk_full"],
         [PerformanceBrickIds.SetPowerPlan],

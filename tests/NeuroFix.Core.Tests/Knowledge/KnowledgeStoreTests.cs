@@ -68,20 +68,28 @@ public sealed class KnowledgeStoreTests : IDisposable
     {
         using var signer = new TestSigner();
         var store = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
-        var v5 = PackJson.Make(version: 5);
+        var v5 = PackJson.Make(version: 5, suspendedBrick: "perf.clean_temp");
         var v6 = PackJson.Make(version: 6);
         Assert.True(store.TryInstall(v5, signer.Sign(v5)).Ok);
         Assert.True(store.TryInstall(v6, signer.Sign(v6)).Ok);
         Assert.Equal(6, store.Current.Version);
 
-        // العبث بالحالية على القرص (بايت واحد) ← الرجوع للسابقة.
+        // العبث بالحالية على القرص (بايت واحد) ← النسخة الاحتياطية الموثّقة من الإصدار نفسه.
         var currentPath = Path.Combine(_dir, "current.pack.json");
         var bytes = File.ReadAllBytes(currentPath);
         bytes[10] ^= 0x01;
         File.WriteAllBytes(currentPath, bytes);
-        Assert.Equal(5, new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion).Current.Version);
+        Assert.Equal(6, new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion).Current.Version);
 
-        // إفساد السابقة أيضاً ← الرجوع للمضمّنة دون استثناء.
+        // إفساد الاحتياطية أيضاً ← السابقة (5) أقدم من أعلى ما ثُبّت (6) فلا تُستخدم محتواها،
+        // بل المضمّنة مع إيقافات السابقة الموقّعة (فشل آمن).
+        File.WriteAllText(Path.Combine(_dir, "lastgood.pack.sig"), "{broken", Encoding.UTF8);
+        var degraded = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        Assert.Equal(BaselinePack.Load().Version, degraded.Current.Version);
+        Assert.Equal(BaselinePack.Load().Rules, degraded.Current.Rules);
+        Assert.Equal(["perf.clean_temp"], degraded.Current.Suspended.BrickIds);
+
+        // إفساد السابقة أيضاً ← المضمّنة كما هي دون استثناء.
         File.WriteAllText(Path.Combine(_dir, "previous.pack.sig"), "{broken", Encoding.UTF8);
         var fallback = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
         Assert.Same(BaselinePack.Load(), fallback.Current);
@@ -91,6 +99,51 @@ public sealed class KnowledgeStoreTests : IDisposable
         File.WriteAllBytes(currentPath, v6);
         File.WriteAllText(Path.Combine(_dir, "current.pack.sig"), signer.Sign(v6), Encoding.UTF8);
         Assert.Same(BaselinePack.Load(), new KnowledgeStore(_dir, [other.Trusted], PackJson.AppVersion).Current);
+    }
+
+    [Fact]
+    public void Older_signed_pack_swapped_on_disk_is_refused()
+    {
+        using var signer = new TestSigner();
+        var store = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        var v5 = PackJson.Make(version: 5);
+        var v6 = PackJson.Make(version: 6, suspendedBrick: "perf.clean_temp");
+        Assert.True(store.TryInstall(v5, signer.Sign(v5)).Ok);
+        Assert.True(store.TryInstall(v6, signer.Sign(v6)).Ok);
+
+        // المهاجم يضع حزمة أقدم موقّعة (بلا الإيقاف) مكان الحالية والاحتياطية.
+        foreach (var name in new[] { "current", "lastgood" })
+        {
+            File.WriteAllBytes(Path.Combine(_dir, name + ".pack.json"), v5);
+            File.WriteAllText(Path.Combine(_dir, name + ".pack.sig"), signer.Sign(v5), Encoding.UTF8);
+        }
+
+        var reopened = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        Assert.NotEqual(5, reopened.Current.Version);
+        Assert.Equal(BaselinePack.Load().Version, reopened.Current.Version);
+
+        // ولا يُقبل تثبيت v5 عبر TryInstall، بينما يُقبل إعادة تثبيت v6 الموقّعة نفسها.
+        Assert.Equal(PackRejectReason.OlderVersion, reopened.TryInstall(v5, signer.Sign(v5)).Reason);
+        Assert.True(reopened.TryInstall(v6, signer.Sign(v6)).Ok);
+        Assert.Equal(6, reopened.Current.Version);
+        Assert.Equal(PackRejectReason.OlderVersion, reopened.TryInstall(v6, signer.Sign(v6)).Reason);
+    }
+
+    [Fact]
+    public void Deleted_current_reloads_last_verified_backup()
+    {
+        using var signer = new TestSigner();
+        var store = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        var v7 = PackJson.Make(version: 7, suspendedBrick: "perf.clean_temp");
+        Assert.True(store.TryInstall(v7, signer.Sign(v7)).Ok);
+        Assert.True(File.Exists(Path.Combine(_dir, "state.json")));
+
+        File.Delete(Path.Combine(_dir, "current.pack.json"));
+        File.Delete(Path.Combine(_dir, "current.pack.sig"));
+
+        var reopened = new KnowledgeStore(_dir, [signer.Trusted], PackJson.AppVersion);
+        Assert.Equal(7, reopened.Current.Version);
+        Assert.Equal(["perf.clean_temp"], ((ISuspensionSource)reopened).Current.BrickIds);
     }
 
     [Fact]
