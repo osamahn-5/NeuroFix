@@ -1,0 +1,26 @@
+{
+  // معرّفات الموارد أدناه placeholders — النشر الفعلي وإنشاء الموارد في Task F.
+  // الأسرار (لا تُكتب هنا أبداً): INSTALL_HMAC_KEY, ACCESS_AUD, ACCESS_TEAM_DOMAIN, TRUSTED_PUBLIC_KEYS
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "neurofix-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-22",
+  // أصل لوحة المطوّر (ليس سرّاً): تُرفض كل كتابة /admin بترويسة Origin مختلفة (حماية CSRF).
+  // placeholder — يُضبط عند النشر على النطاق الفعلي للّوحة.
+  "vars": { "ADMIN_ORIGIN": "https://admin.neurofix.invalid" },
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "neurofix-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    { "binding": "FLAGS", "id": "00000000000000000000000000000000" },
+    // عدّادات حدّ المعدّل (/v1/install): بصمات HMAC فقط مع TTL، لا عناوين خام.
+    { "binding": "RATE", "id": "11111111111111111111111111111111" }
+  ],
+  "r2_buckets": [{ "binding": "PACKS", "bucket_name": "neurofix-packs" }]
+}

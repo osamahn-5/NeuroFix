@@ -4,16 +4,17 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{StaticResource NeuroBgBrush}">
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-  <StackPanel Padding="32" Spacing="16">
-    <TextBlock x:Name="TitleText" Style="{StaticResource TitleTextBlockStyle}" />
-    <Border
-        Padding="20"
-        CornerRadius="8"
-        BorderThickness="1"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-      <TextBlock x:Name="CardText" TextWrapping="Wrap" Foreground="{StaticResource NeuroAccentBrush}" />
-    </Border>
-  </StackPanel>
+    <StackPanel Padding="40,32" Spacing="20">
+      <TextBlock x:Name="TitleText" Style="{StaticResource NeuroPageTitleStyle}" />
+
+      <Border Style="{StaticResource NeuroCardStyle}">
+        <StackPanel Spacing="12">
+          <TextBlock x:Name="PrivacyTitle" Style="{StaticResource NeuroSectionTitleStyle}" />
+          <ToggleSwitch x:Name="TelemetryToggle" MinHeight="44" Toggled="OnTelemetryToggled" />
+          <TextBlock x:Name="TelemetryHint" Style="{StaticResource NeuroCaptionStyle}" />
+          <HyperlinkButton x:Name="DetailsButton" MinHeight="44" Padding="0" Click="OnDetailsClick" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
   </ScrollViewer>
 </Page>

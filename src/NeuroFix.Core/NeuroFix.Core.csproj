@@ -3,4 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>NeuroFix.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- حزمة المعرفة المضمّنة (Task A في م2): الحد الأدنى الموثوق دائماً -->
+    <EmbeddedResource Include="Knowledge\baseline.pack.json" LogicalName="baseline.pack.json" />
+  </ItemGroup>
 </Project>

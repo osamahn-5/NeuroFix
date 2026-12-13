@@ -4,7 +4,9 @@ using System.Text.Json;
 using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Diagnosis;
 using NeuroFix.Core.Execution;
+using NeuroFix.Cloud;
 using NeuroFix.Core.Fixes;
+using NeuroFix.Core.Knowledge;
 using NeuroFix.Core.Measurement;
 using NeuroFix.Data;
 using NeuroFix.Presentation;
@@ -24,7 +26,26 @@ public sealed record EngineDependencies(
     IReadOnlyList<IMetricSampler> Samplers,
     TimeProvider Time,
     TimeSpan SampleGap,
-    EngineText Text);
+    EngineText Text)
+{
+    /// <summary>مصدر القواعد الحية (حزمة المعرفة). إن وُجد يتقدّم على <see cref="Rules"/> الثابتة.</summary>
+    public Func<IReadOnlyList<DiagnosisRule>>? RulesProvider { get; init; }
+
+    /// <summary>قائمة الإيقاف (الحزمة + السيرفر). تُفحص قبل المدقق وقبل أي تنفيذ.</summary>
+    public ISuspensionSource? Suspensions { get; init; }
+
+    /// <summary>
+    /// معرّف الوصفة التي أنتجت الخطة (null = خطة من التشخيص لا من وصفة). وصفة موقوفة في
+    /// <see cref="Suspensions"/> ترفض الخطة كاملة تماماً كاللبنة الموقوفة.
+    /// </summary>
+    public Func<FixPlan, string?>? RecipeIdOf { get; init; }
+
+    /// <summary>يُستدعى بعد كل خطة منفّذة فعلاً (للقياس المجهول بموافقة). لا يُستدعى للتجربة الجافة.</summary>
+    public Action<PlanReport>? OnPlanFinished { get; init; }
+
+    /// <summary>كائن يملكه المحرك ويحرّره معه (مثل مزامنة المعرفة).</summary>
+    public IDisposable? Owned { get; init; }
+}
 
 /// <summary>
 /// المصدر الحقيقي للواجهة: فحص ← قواعد ← أسباب ← خطة ← تنفيذ (محلي للخطوات العادية،
@@ -59,26 +80,42 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         _localRegistry = new FixRegistry(deps.Registry.All.Where(b => !b.RequiresAdmin));
     }
 
-    /// <summary>التركيب الإنتاجي: الفاحص الحقيقي، القواعد المضمّنة، لبنات الأداء، SQLite، وUAC.</summary>
-    public static EngineDataSource CreateDefault(Func<string, string?> lookup)
+    /// <summary>
+    /// التركيب الإنتاجي: الفاحص الحقيقي، القواعد من حزمة المعرفة الموقّعة (أو المضمّنة)، الإيقاف،
+    /// لبنات الأداء، SQLite، وUAC. <paramref name="consent"/> هو نفس كائن صفحة الإعدادات.
+    /// </summary>
+    public static EngineDataSource CreateDefault(Func<string, string?> lookup, IConsentStore consent)
     {
         ArgumentNullException.ThrowIfNull(lookup);
+        ArgumentNullException.ThrowIfNull(consent);
         var dataDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
             "NeuroFix");
+        var sync = CloudSetup.CreateSync(dataDir, consent);
+        sync.StartBackground();
         return new EngineDataSource(new EngineDependencies(
             new PerformanceScanner(),
-            RuleLoader.Load(PerformanceRules.LoadJson()),
+            sync.Rules,
             new FixRegistry(PerformanceFixCatalog.CreateAll()),
             new SqliteAuditLog(Path.Combine(dataDir, "neurofix.db")),
             new UacElevationLauncher(),
             [new FreeDiskSampler(), new UsedMemorySampler()],
             TimeProvider.System,
             TimeSpan.FromSeconds(1),
-            new EngineText(lookup)));
+            new EngineText(lookup))
+        {
+            RulesProvider = () => sync.Rules,
+            Suspensions = sync,
+            OnPlanFinished = report => _ = sync.ReportAsync(report, CancellationToken.None),
+            Owned = sync,
+        });
     }
 
-    public void Dispose() => _gate.Dispose();
+    public void Dispose()
+    {
+        _gate.Dispose();
+        _deps.Owned?.Dispose();
+    }
 
     public void InvalidateScan() => _scan = null;
 
@@ -148,7 +185,14 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
                 return DryRunResult(scan);
             }
 
-            var result = await RunPlanAsync(plan, ct).ConfigureAwait(false);
+            // قائمة الإيقاف (الحالية لحظة التنفيذ) قبل أي خطوة: لبنة موقوفة واحدة = رفض الخطة كاملة.
+            if (IsSuspended(plan))
+            {
+                _scan = null;
+                return await RejectSuspendedAsync(plan).ConfigureAwait(false);
+            }
+
+            var result = await RunPlanAsync(plan, scan, ct).ConfigureAwait(false);
 
             // الجهاز تغيّر: الفحص التالي يجب أن يكون جديداً (وخطة جديدة بمعرّف جديد).
             _scan = null;
@@ -238,10 +282,13 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
     private async Task<ScanState> ScanCoreAsync(CancellationToken ct)
     {
         var evidence = await _deps.Scanner.ScanAsync(ScanDepth.Deep, ct).ConfigureAwait(false);
-        var causes = RuleEngine.Evaluate(evidence, _deps.Rules, _deps.Registry);
+        var rules = _deps.RulesProvider?.Invoke() ?? _deps.Rules;
+        var causes = RuleEngine.Evaluate(evidence, rules, _deps.Registry);
         var health = HealthCalculator.Compute(causes);
         var plan = PlanBuilder.Build("p" + Guid.NewGuid().ToString("N"), causes, evidence, _deps.Registry);
-        if (plan.Steps.Count > 0 && !FixPlanValidator.Validate(plan, _deps.Registry).IsValid)
+
+        // الإيقاف يُفحص قبل المدقق: خطة فيها لبنة موقوفة تبقى معروضة لكنها تُرفض كاملة عند التنفيذ.
+        if (plan.Steps.Count > 0 && !IsSuspended(plan) && !FixPlanValidator.Validate(plan, _deps.Registry).IsValid)
         {
             // لا يُفترض أن يحدث (كل خطوة فُحصت عند البناء)، لكن أي شك = لا خطة.
             plan = plan with { Steps = [] };
@@ -252,7 +299,41 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
 
     // ---------- التنفيذ ----------
 
-    private async Task<ResultModel> RunPlanAsync(FixPlan plan, CancellationToken ct)
+    /// <summary>هل في الخطة لبنة موقوفة، أو هل أنتجتها وصفة موقوفة؟</summary>
+    private bool IsSuspended(FixPlan plan)
+    {
+        var current = _deps.Suspensions?.Current;
+        if (current is null)
+        {
+            return false;
+        }
+
+        if (current.RecipeIds.Count > 0
+            && _deps.RecipeIdOf?.Invoke(plan) is { } recipeId
+            && current.RecipeIds.Contains(recipeId, StringComparer.Ordinal))
+        {
+            return true;
+        }
+
+        return current.BrickIds.Count > 0
+            && plan.Steps.Any(s => current.BrickIds.Contains(s.BrickId, StringComparer.Ordinal));
+    }
+
+    private async Task<ResultModel> RejectSuspendedAsync(FixPlan plan)
+    {
+        var outcomes = new StepOutcome[plan.Steps.Count];
+        Array.Fill(outcomes, new StepOutcome(AuditOutcome.Rejected, SuspensionKeys.SuspendedBrick));
+        foreach (var step in plan.Steps)
+        {
+            await _deps.AuditLog.AppendAsync(
+                new AuditEntry(0, _deps.Time.GetUtcNow(), plan.Id, step.BrickId, JsonSerializer.Serialize(step.Args), AuditOutcome.Rejected, SuspensionKeys.SuspendedBrick, null),
+                CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return BuildResult(plan, outcomes, new Dictionary<string, Comparison>(StringComparer.Ordinal), autoRolledBack: false);
+    }
+
+    private async Task<ResultModel> RunPlanAsync(FixPlan plan, ScanState scan, CancellationToken ct)
     {
         var count = plan.Steps.Count;
         var outcomes = new StepOutcome[count];
@@ -338,7 +419,32 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
             }
         }
 
+        NotifyPlanFinished(plan, scan, outcomes, comparisons, autoRolledBack);
         return BuildResult(plan, outcomes, comparisons, autoRolledBack);
+    }
+
+    /// <summary>ملخّص للقياس المجهول: معرّفات وأرقام مقيسة فقط. فشل المستمع لا يمس النتيجة.</summary>
+    private void NotifyPlanFinished(FixPlan plan, ScanState scan, StepOutcome[] outcomes, Dictionary<string, Comparison> comparisons, bool autoRolledBack)
+    {
+        if (_deps.OnPlanFinished is not { } notify)
+        {
+            return;
+        }
+
+        var report = new PlanReport(
+            scan.Causes.Select(c => c.Id).ToList(),
+            plan.Steps.Select(s => s.BrickId).ToList(),
+            comparisons.Values.ToList(),
+            outcomes.Count(o => o.Outcome == AuditOutcome.Applied),
+            autoRolledBack);
+        try
+        {
+            notify(report);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            // القياس اختياري ولا يؤثر على نتيجة الخطة.
+        }
     }
 
     /// <summary>الرد يأتي من ملف في مجلد يملكه المستخدم: يُعامل كبيانات غير موثوقة (مفاتيح آمنة فقط، ومعرّف اللبنة من خطتنا).</summary>

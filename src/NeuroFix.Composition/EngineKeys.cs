@@ -111,6 +111,7 @@ public static class EngineKeys
         FixErrorKeys.PlanEmpty,
         FixErrorKeys.PlanTooManySteps,
         FixErrorKeys.PlanUnknownBrick,
+        SuspensionKeys.SuspendedBrick,
         ElevationKeys.Cancelled,
         ElevationKeys.NoResponse,
         ElevationKeys.HelperMissing,

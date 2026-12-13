@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>NeuroFix.PackSigner</RootNamespace>
+    <AssemblyName>NeuroFix.PackSigner</AssemblyName>
+    <!-- أداة تعمل على جهاز المطوّر فقط؛ لا تُشحن مع التطبيق -->
+    <IsPackable>false</IsPackable>
+    <!-- استثناءات داخلية خاصة بالأداة برسائل جاهزة؛ لا تحتاج المنشئات القياسية ولا أن تكون عامة -->
+    <NoWarn>$(NoWarn);CA1032;CA1064</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NeuroFix.PackSigner.Tests" />
+  </ItemGroup>
+</Project>
