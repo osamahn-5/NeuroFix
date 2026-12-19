@@ -46,11 +46,11 @@
 - [x] م2 Task D عميل السحابة والموافقة (PR #19)
 - [x] م2 Task E لوحة المطوّر (PR #17)
 - [x] م2 Task F التجميع + مراجعة أمنية مستقلة (8 ملاحظات أُصلحت، لا حرج/عالٍ) — PR #22، CI 49062663435 أخضر
-- [ ] م2 النشر على Cloudflare (بانتظار موافقة صاحب المشروع)
+- [x] م2 النشر على Cloudflare (2026-12-19، بموافقة صاحب المشروع): Worker `neurofix` على https://neurofix.neurofix.workers.dev — /v1 عامة، /admin و/dash خلف Access (بريد المطوّر). انظر server/deploy/deploy.md
+- [ ] توليد مفتاح التوقيع على جهاز المطوّر وإضافة المفتاح العام إلى TRUSTED_PUBLIC_KEYS (السيرفر) و TrustedKeys (التطبيق)
 
 ### ملاحظات مفتوحة من م2
 - فحص الوصفات الموقوفة مطبّق لكنه غير فعّال حتى تحمل الخطط معرّف الوصفة (م3: إضافة RecipeId إلى عقد FixPlan عبر المنسّق).
-- عنوان السيرفر في التطبيق فارغ حتى النشر.
-- عند النشر: قاعدة Rate Limiting في Cloudflare، ضبط ADMIN_ORIGIN، كوكي Access بـ SameSite=Lax/Strict.
+- قاعدة Rate Limiting من Cloudflare تحتاج نطاقاً خاصاً (workers.dev بلا نطاق) — عند ربط نطاق.
 - 7 تحذيرات npm audit في أدوات اختبار السيرفر فقط (sharp/undici عبر vitest-pool-workers).
 - اختبار سيرفر متقطع فشل مرة واحدة محلياً — للمتابعة.
