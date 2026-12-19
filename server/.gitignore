@@ -2,3 +2,6 @@ node_modules
 .wrangler
 .dev.vars
 worker-configuration.d.ts
+deploy/dash-assets.generated.js
+deploy/dist-admin/
+deploy/out/

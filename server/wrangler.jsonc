@@ -1,26 +1,34 @@
 {
-  // معرّفات الموارد أدناه placeholders — النشر الفعلي وإنشاء الموارد في Task F.
-  // الأسرار (لا تُكتب هنا أبداً): INSTALL_HMAC_KEY, ACCESS_AUD, ACCESS_TEAM_DOMAIN, TRUSTED_PUBLIC_KEYS
+  // موارد حقيقية (معرّفات غير سرية) — نُشر في 2026-12-19. النشر يتم عبر server/deploy/deploy.md (يدمج لوحة المطوّر تحت /dash).
+  // السر الوحيد (لا يُكتب هنا أبداً): INSTALL_HMAC_KEY — مولَّد عشوائياً ومخزّن في Cloudflare فقط.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "neurofix-server",
+  "name": "neurofix",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-22",
   // أصل لوحة المطوّر (ليس سرّاً): تُرفض كل كتابة /admin بترويسة Origin مختلفة (حماية CSRF).
-  // placeholder — يُضبط عند النشر على النطاق الفعلي للّوحة.
-  "vars": { "ADMIN_ORIGIN": "https://admin.neurofix.invalid" },
+  // اللوحة تُخدم من نفس الـWorker تحت /dash، و/admin و/dash محميتان بـ Cloudflare Access (بريد المطوّر فقط).
+  "vars": {
+    "ADMIN_ORIGIN": "https://neurofix.neurofix.workers.dev",
+    "ACCESS_TEAM_DOMAIN": "neurofix.cloudflareaccess.com",
+    "ACCESS_AUD": "2ae1857b121aa68f68259b7a058c2176633274d25fd0da645098670d5adc0bad",
+    // مفاتيح عامة فقط: { "<keyId>": "<base64 SPKI DER>" } — تُضاف بعد توليد مفتاح التوقيع على جهاز المطوّر.
+    "TRUSTED_PUBLIC_KEYS": "{}"
+  },
+  "workers_dev": true,
+  "preview_urls": false,
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "neurofix-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "36ecf9a1-dad6-4f66-bc56-bc2f741cd37b",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
-    { "binding": "FLAGS", "id": "00000000000000000000000000000000" },
+    { "binding": "FLAGS", "id": "583bcefb52a5477ca134208cbbbacc44" },
     // عدّادات حدّ المعدّل (/v1/install): بصمات HMAC فقط مع TTL، لا عناوين خام.
-    { "binding": "RATE", "id": "11111111111111111111111111111111" }
+    { "binding": "RATE", "id": "2bd6419990854b85b93862f52c1db217" }
   ],
   "r2_buckets": [{ "binding": "PACKS", "bucket_name": "neurofix-packs" }]
 }

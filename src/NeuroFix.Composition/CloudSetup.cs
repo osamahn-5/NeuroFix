@@ -8,10 +8,10 @@ namespace NeuroFix.Composition;
 public static class CloudSetup
 {
     /// <summary>
-    /// عنوان السيرفر. فارغ عمداً حتى النشر الفعلي (Task F، الخطوة 4 بموافقة صاحب المشروع):
-    /// بلا عنوان لا يجري أي اتصال شبكي، ويعمل التطبيق بالحزمة المثبّتة أو المضمّنة.
+    /// عنوان السيرفر المنشور (Cloudflare Workers، نُشر بموافقة صاحب المشروع في 2026-12-19).
+    /// القياس المجهول لا يُرسل إلا بموافقة المستخدم (مطفأة افتراضياً)؛ والحزم تُقبل فقط إن كانت موقّعة بمفتاح موثوق.
     /// </summary>
-    public static Uri? DefaultBaseUrl => null;
+    public static Uri? DefaultBaseUrl { get; } = new("https://neurofix.neurofix.workers.dev/");
 
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
