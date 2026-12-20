@@ -1,0 +1,64 @@
+{
+  "id": "recipe.perf.disable_startup_machine",
+  "version": 1,
+  "problemIds": [
+    "perf.startup_heavy"
+  ],
+  "titleAr": "إيقاف برامج الإقلاع غير الأساسية لكل المستخدمين",
+  "explanationAr": "بعض البرامج مسجّلة لتبدأ تلقائياً لجميع مستخدمي الجهاز. توقف هذه الوصفة تشغيلها التلقائي فقط دون حذفها، وتحتاج صلاحيات المدير.",
+  "risksAr": "قد لا تعمل بعض الإشعارات أو المزامنة التلقائية لهذه البرامج حتى تُفتح يدوياً، والتغيير يشمل كل حسابات الجهاز. يمكن التراجع عن الإيقاف في أي وقت.",
+  "preconditions": [],
+  "steps": [
+    {
+      "brickId": "perf.disable_startup_machine",
+      "forEach": {
+        "evidenceKind": "startup.item",
+        "where": [
+          {
+            "field": "enabled",
+            "op": "Eq",
+            "value": "true"
+          },
+          {
+            "field": "essential",
+            "op": "Eq",
+            "value": "false"
+          },
+          {
+            "field": "location",
+            "op": "Eq",
+            "value": "HKLM_Run"
+          }
+        ],
+        "max": 10
+      },
+      "args": {
+        "name": "{{item.name}}"
+      }
+    }
+  ],
+  "verify": {
+    "metric": "startup.enabled_count",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "auto",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "internal",
+        "ref": "م1: لبنة مراجعة أمنياً",
+        "url": null
+      }
+    ],
+    "evidenceScore": null
+  }
+}

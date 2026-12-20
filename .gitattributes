@@ -1,2 +1,6 @@
 # بايتات الحزم الموقّعة يجب أن تبقى كما هي (لا تحويل CRLF على ويندوز) وإلا فشل التحقق من التوقيع.
 tests/fixtures/pack-contract/** -text
+
+# الوصفات تُبصم بـ SHA-256 على بايتاتها (العقد 3)، فلا تحويل لنهايات الأسطر.
+lab/recipes/** -text
+tests/fixtures/recipes/** -text

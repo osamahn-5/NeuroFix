@@ -1,0 +1,91 @@
+{
+  "id": "recipe.perf.disable_startup_user",
+  "version": 1,
+  "problemIds": [
+    "perf.startup_heavy"
+  ],
+  "titleAr": "إيقاف برامج الإقلاع غير الأساسية للمستخدم",
+  "explanationAr": "تبدأ بعض البرامج تلقائياً مع تشغيل الجهاز فتبطئ الإقلاع. توقف هذه الوصفة تشغيلها التلقائي فقط دون حذفها، ويمكنك تشغيلها يدوياً متى شئت.",
+  "risksAr": "قد لا تعمل بعض الإشعارات أو المزامنة التلقائية لهذه البرامج حتى تفتحها بنفسك. يمكن التراجع عن الإيقاف في أي وقت.",
+  "preconditions": [],
+  "steps": [
+    {
+      "brickId": "perf.disable_startup",
+      "forEach": {
+        "evidenceKind": "startup.item",
+        "where": [
+          {
+            "field": "enabled",
+            "op": "Eq",
+            "value": "true"
+          },
+          {
+            "field": "essential",
+            "op": "Eq",
+            "value": "false"
+          },
+          {
+            "field": "location",
+            "op": "Eq",
+            "value": "HKCU_Run"
+          }
+        ],
+        "max": 10
+      },
+      "args": {
+        "name": "{{item.name}}"
+      }
+    },
+    {
+      "brickId": "perf.disable_startup",
+      "forEach": {
+        "evidenceKind": "startup.item",
+        "where": [
+          {
+            "field": "enabled",
+            "op": "Eq",
+            "value": "true"
+          },
+          {
+            "field": "essential",
+            "op": "Eq",
+            "value": "false"
+          },
+          {
+            "field": "location",
+            "op": "Eq",
+            "value": "StartupFolder"
+          }
+        ],
+        "max": 10
+      },
+      "args": {
+        "name": "{{item.name}}"
+      }
+    }
+  ],
+  "verify": {
+    "metric": "startup.enabled_count",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "auto",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "internal",
+        "ref": "م1: لبنة مراجعة أمنياً",
+        "url": null
+      }
+    ],
+    "evidenceScore": null
+  }
+}
