@@ -1,0 +1,49 @@
+# مختبر الإصلاحات (المرحلة أ): يحقن أعطالاً حقيقية على أجهزة GitHub المؤقتة فقط ثم يختبر الوصفات الخمس.
+# قرار صاحب المشروع لتوفير الدقائق: صورة واحدة (windows-2025) عند الدفع وطلب الدمج،
+# والصورتان (windows-2022 وwindows-2025) أسبوعياً وعند التشغيل اليدوي.
+# أي وصفة فاشلة = الوظيفة حمراء (انحدار يمنع الدمج).
+# الرفع إلى السيرفر بهوية GitHub OIDC فقط (بلا أي سرّ)، ومن main فقط، وأبداً من طلبات الدمج.
+name: lab
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+permissions:
+  contents: read
+jobs:
+  lab:
+    name: lab (${{ matrix.image }})
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["windows-2022","windows-2025"]' || '["windows-2025"]') }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Build lab
+        run: dotnet build lab/NeuroFix.Lab/NeuroFix.Lab.csproj -c Release
+      - name: Run lab
+        run: dotnet run --project lab/NeuroFix.Lab/NeuroFix.Lab.csproj -c Release --no-build -- run --disposable-runner --image ${{ matrix.image }} --out results.json
+      - name: Upload results to server (OIDC, main only)
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        env:
+          NEUROFIX_SERVER: https://neurofix.neurofix.workers.dev
+        run: dotnet run --project lab/NeuroFix.Lab/NeuroFix.Lab.csproj -c Release --no-build -- upload --in results.json --server $env:NEUROFIX_SERVER
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: lab-results-${{ matrix.image }}
+          path: results.json
+          if-no-files-found: warn
