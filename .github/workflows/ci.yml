@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+# توفير دقائق GitHub: دفعة أحدث على نفس الفرع تلغي التشغيل الجاري.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -49,6 +54,8 @@ jobs:
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
   screenshots:
+    # لقطات الواجهة عند التشغيل اليدوي فقط (لا مع كل دفع) لتوفير الدقائق.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     needs: ci
     runs-on: windows-latest
     steps:
