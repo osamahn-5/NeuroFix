@@ -6,7 +6,7 @@ import { toBase64 } from "../src/bytes";
 import type { Env } from "../src/env";
 
 const enc = new TextEncoder();
-const b64u = (b: Uint8Array | string) =>
+export const b64u = (b: Uint8Array | string) =>
   toBase64(typeof b === "string" ? enc.encode(b) : b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 export interface Signer {
@@ -43,17 +43,27 @@ async function rsaPair(): Promise<CryptoKeyPair> {
   return rsa;
 }
 
+/** مسارات fetch الوهمية: عنوان ← استجابة. كل الجلب الآخر يمر للحقيقي. */
+const fetchRoutes = new Map<string, () => Response>();
+let fetchMocked = false;
+export function mockFetchRoute(url: string, respond: () => Response): void {
+  fetchRoutes.set(url, respond);
+  if (fetchMocked) return;
+  fetchMocked = true;
+  const real = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const u = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
+    const r = fetchRoutes.get(u);
+    return r ? r() : real(input, init);
+  });
+}
+
 /** يجعل جلب شهادات Access يعيد مفتاحنا العام. */
 export async function mockAccessCerts(): Promise<void> {
   const pair = await rsaPair();
   const pub = (await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey;
   const jwk = { ...pub, kid: "k1", alg: "RS256", use: "sig" };
-  const real = globalThis.fetch;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
-    if (url === `https://${TEAM}/cdn-cgi/access/certs`) return Response.json({ keys: [jwk] });
-    return real(input, init);
-  });
+  mockFetchRoute(`https://${TEAM}/cdn-cgi/access/certs`, () => Response.json({ keys: [jwk] }));
 }
 
 export async function accessJwt(over: Record<string, unknown> = {}, wrongKey = false): Promise<string> {
