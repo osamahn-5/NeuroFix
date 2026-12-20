@@ -159,7 +159,8 @@ public sealed class StartupScanner : IEvidenceCollector
                 _time,
                 ("name", item.Name),
                 ("location", item.Location),
-                ("enabled", Fmt.B(item.Enabled))));
+                ("enabled", Fmt.B(item.Enabled)),
+                ("essential", Fmt.B(EssentialStartup.IsEssential(item.Name)))));
         }
 
         return Task.FromResult<IReadOnlyList<Evidence>>(list);
