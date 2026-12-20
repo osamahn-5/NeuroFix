@@ -3,6 +3,10 @@ import { ApiError } from "../api";
 import { h, toast } from "../dom";
 import {
   ACTION_LABELS,
+  LIFT_BLOCK_LABELS,
+  LIFT_RULE_AR,
+  canLift,
+  describeSuspension,
   CANARY_CHOICES,
   CHECK_LABELS,
   LEVEL_LABELS,
@@ -27,7 +31,7 @@ import {
   stateLabel,
   type RecipeAction,
 } from "../logic";
-import type { CanaryPercent, LabRun, RecipeDetail, RecipeState } from "../types";
+import type { CanaryPercent, LabRun, LiftBlock, RecipeDetail, RecipeState, SuspensionItem, SuspensionsView } from "../types";
 
 type Page = (api: AdminApi) => Promise<HTMLElement>;
 
@@ -43,6 +47,7 @@ const errText = (e: unknown) => {
     invalid_canary: "اختر نسبة Canary صالحة: 5٪ أو 25٪ أو 100٪.",
     invalid_body: "الطلب غير صالح.",
     not_found: "الوصفة غير موجودة.",
+    ...LIFT_BLOCK_LABELS,
   };
   return known[e.message] ?? `تعذّر تنفيذ الطلب (${e.status}).`;
 };
@@ -65,6 +70,7 @@ function download(name: string, text: string) {
 
 export const recipesPage: Page = async (api) => {
   const rows = await api.listRecipes();
+  const sus = await api.listSuspensions();
   const retest = needsRetestIds(rows);
   const alertBox =
     retest.length > 0
@@ -119,6 +125,7 @@ export const recipesPage: Page = async (api) => {
     {},
     head("الوصفات", "لا تصل وصفة إلى الأجهزة إلا بعد اجتياز المختبر واعتمادك، ثم توقيع الحزمة ورفعها."),
     alertBox,
+    suspensionsPanel(api, sus),
     h(
       "div",
       { class: "panel" },
@@ -142,6 +149,83 @@ export const recipesPage: Page = async (api) => {
   );
 };
 
+// ───── إيقافات الوصفات على الأجهزة ورفعها الصريح ─────
+
+function suspensionsPanel(api: AdminApi, v: SuspensionsView): HTMLElement {
+  const lift = async (i: SuspensionItem) => {
+    const r = await liftDialog(i);
+    if (!r) return;
+    try {
+      await api.liftSuspension(i.recipeId, { reason: r, confirmId: i.recipeId });
+      toast("رُفع الإيقاف وسُجّل في السجل. تعود الوصفة إلى الأجهزة خلال دقيقة تقريباً وفق الحزمة النشطة.");
+      location.reload();
+    } catch (e) {
+      toast(errText(e), "err");
+    }
+  };
+  const tbody = h("tbody", {});
+  for (const i of v.items) {
+    tbody.append(
+      h(
+        "tr",
+        {},
+        h("td", {}, idCode(i.recipeId)),
+        h("td", {}, h("small", {}, describeSuspension(i))),
+        h(
+          "td",
+          {},
+          canLift(i)
+            ? h("button", { class: "btn", onclick: () => void lift(i) }, "رفع الإيقاف")
+            : h("small", {}, i.blockedBy ? LIFT_BLOCK_LABELS[i.blockedBy as LiftBlock] ?? i.blockedBy : "—"),
+        ),
+      ),
+    );
+  }
+  return h(
+    "div",
+    { class: "panel" },
+    h("h2", {}, "إيقافات الوصفات على الأجهزة"),
+    h("p", { class: "sub" }, LIFT_RULE_AR),
+    h("p", { class: "sub" }, v.activePackVersion === null ? "لا توجد حزمة نشطة." : `الحزمة النشطة: الإصدار ${v.activePackVersion}`),
+    v.items.length === 0
+      ? h("p", { class: "sub" }, "لا توجد وصفات موقوفة على الأجهزة.")
+      : h("table", {}, h("thead", {}, h("tr", {}, ...["الوصفة", "الحالة", ""].map((t) => h("th", {}, t)))), tbody),
+  );
+}
+
+/** تأكيد رفع الإيقاف: سبب إلزامي + كتابة معرّف الوصفة حرفياً. يعيد السبب أو null. */
+function liftDialog(i: SuspensionItem): Promise<string | null> {
+  return new Promise((resolve) => {
+    const dlg = h("dialog", { class: "confirm wide" });
+    const reason = h("textarea", { rows: "3", maxlength: "500", "aria-label": "السبب" });
+    const typed = h("input", { type: "text", dir: "ltr", autocomplete: "off", spellcheck: "false", "aria-label": "معرّف الوصفة للتأكيد" });
+    const ok = h("button", { class: "btn primary", disabled: true }, "رفع الإيقاف");
+    const sync = () => {
+      ok.disabled = !actionReady({ reason: reason.value, typedId: typed.value }, i.recipeId);
+    };
+    const done = (v: string | null) => {
+      dlg.close();
+      dlg.remove();
+      resolve(v);
+    };
+    reason.addEventListener("input", sync);
+    typed.addEventListener("input", sync);
+    ok.addEventListener("click", () => done(reason.value.trim()));
+    dlg.append(
+      h("h2", {}, "رفع الإيقاف"),
+      h("p", {}, "ستعود الأجهزة إلى تنفيذ هذه الوصفة وفق الحزمة الموقّعة النشطة خلال دقيقة تقريباً. تأكد أن الحزمة النشطة لا تحوي الإصدار الموقوف (يتحقق الخادم من ذلك أيضاً)."),
+      h("p", {}, describeSuspension(i)),
+      h("label", {}, "السبب (إلزامي)", reason),
+      h("label", {}, h("span", {}, "للتأكيد اكتب معرّف الوصفة حرفياً: ", idCode(i.recipeId)), typed),
+      h("div", { class: "row" }, ok, h("button", { class: "btn", onclick: () => done(null) }, "إلغاء")),
+    );
+    dlg.addEventListener("cancel", () => done(null));
+    document.body.append(dlg);
+    dlg.showModal();
+    reason.focus();
+  });
+}
+
 // ───── نافذة الإجراء (تأكيد مكتوب + سبب + نسبة Canary عند الحاجة) ─────
 
 interface ActionResult {
@@ -162,7 +246,7 @@ function actionDialog(opts: {
     changeCanary: "تغيير النسبة يغيّر عدد الأجهزة التي تشملها الوصفة بعد نشر الحزمة التالية.",
     reject: "الرفض نهائي ولا يمكن التراجع عنه.",
     suspend: "ستتوقف الوصفة على كل الأجهزة خلال دقيقة تقريباً (مفتاح إيقاف فوري).",
-    unsuspend: "ستنتقل الوصفة إلى «تحتاج إعادة اختبار». يبقى إيقاف الأجهزة قائماً حتى تُعتمد من جديد.",
+    unsuspend: "ستنتقل الوصفة إلى «تحتاج إعادة اختبار». يبقى إيقاف الأجهزة قائماً، ولا يُرفع تلقائياً حتى لو اعتُمدت من جديد: ارفعه صراحة من «إيقافات الوصفات على الأجهزة» في صفحة الوصفات.",
     activateLegacy: "وصفة قديمة من المرحلة 1 اجتازت المختبر: ستُفعَّل مباشرة لكل الأجهزة بلا Canary. هذا مسموح للوصفات الخمس القديمة فقط.",
   };
   return new Promise((resolve) => {

@@ -180,6 +180,27 @@ describe("lab upload (OIDC)", () => {
     expect((await stateOf(inc))?.state).toBe("InLab");
   });
 
+  it("lab_passes_only_when_both_images_share_same_app_commit", async () => {
+    const id = uniqueId();
+    const def = defText(id);
+    const OTHER = "fedcba9876543210fedcba9876543210fedcba98";
+    const up = async (image: "windows-2022" | "windows-2025", commit: string) => {
+      const r = await postLab({ format: 1, image, appCommit: commit, results: [await labResult(def)] }, await labToken({ sha: commit }));
+      expect(r.status).toBe(200);
+      return ((await r.json()) as { results: { state: string }[] }).results[0]!.state;
+    };
+    // نجاح على إيداعين مختلفين لا يكفي.
+    expect(await up("windows-2025", COMMIT)).toBe("InLab");
+    expect(await up("windows-2022", OTHER)).toBe("InLab");
+    // والاعتماد من اللوحة يرى الشيء نفسه.
+    const ap = await admin(`/admin/recipes/${id}/1/transition`, {
+      method: "POST", headers: JSON_WRITE, body: JSON.stringify({ to: "Approved", canaryPercent: 5, reason: "اختبار", confirmId: id }),
+    });
+    expect(ap.status).toBe(409);
+    // الصورتان على الإيداع نفسه ← LabPassed.
+    expect(await up("windows-2025", OTHER)).toBe("LabPassed");
+  });
+
   it("lab_failure_on_main_moves_approved_to_needs_retest", async () => {
     const id = uniqueId();
     const def = defText(id);

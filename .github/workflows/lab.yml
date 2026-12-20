@@ -2,7 +2,9 @@
 # قرار صاحب المشروع لتوفير الدقائق: صورة واحدة (windows-2025) عند الدفع وطلب الدمج،
 # والصورتان (windows-2022 وwindows-2025) أسبوعياً وعند التشغيل اليدوي.
 # أي وصفة فاشلة = الوظيفة حمراء (انحدار يمنع الدمج).
-# الرفع إلى السيرفر بهوية GitHub OIDC فقط (بلا أي سرّ)، ومن main فقط، وأبداً من طلبات الدمج.
+# الرفع إلى السيرفر بهوية GitHub OIDC فقط (بلا أي سرّ)، في وظيفة مستقلة على ubuntu تعمل من main فقط
+# وأبداً من طلبات الدمج، وهي الوحيدة التي تملك id-token: write (وظيفة الاختبار تقرأ فقط).
+# كل الإجراءات الخارجية مثبّتة على بصمة إيداع كاملة (SHA) مع الإصدار في تعليق؛ Dependabot يحدّثها شهرياً.
 name: lab
 on:
   push:
@@ -28,26 +30,67 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       - name: Build lab
         run: dotnet build lab/NeuroFix.Lab/NeuroFix.Lab.csproj -c Release
       - name: Run lab
         run: dotnet run --project lab/NeuroFix.Lab/NeuroFix.Lab.csproj -c Release --no-build -- run --disposable-runner --image ${{ matrix.image }} --out results.json
-      - name: Upload results to server (OIDC, main only)
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-        env:
-          NEUROFIX_SERVER: https://neurofix.neurofix.workers.dev
-        run: dotnet run --project lab/NeuroFix.Lab/NeuroFix.Lab.csproj -c Release --no-build -- upload --in results.json --server $env:NEUROFIX_SERVER
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: lab-results-${{ matrix.image }}
           path: results.json
           if-no-files-found: warn
+          retention-days: 7
+
+  upload:
+    name: upload results (OIDC, main only)
+    needs: lab
+    # يعمل حتى لو فشلت وصفة (النتيجة الفاشلة يجب أن تصل كي تنتقل الوصفة إلى «تحتاج إعادة اختبار»).
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NEUROFIX_SERVER: https://neurofix.neurofix.workers.dev
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: lab-results-*
+          path: lab-results
+      - name: Upload results to server
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(lab-results/lab-results-*/results.json)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "لا توجد نتائج مختبر لرفعها (فشل البناء أو التشغيل قبل كتابة results.json)."
+            exit 1
+          fi
+          failed=0
+          for f in "${files[@]}"; do
+            # رمز جديد لكل رفع (السيرفر يرفض إعادة استخدام jti). الرمز لا يُطبع أبداً، ويُخفى من السجل احتياطاً.
+            token="$(curl -sS --fail -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=neurofix-lab" | jq -r '.value // empty')" || token=""
+            if [ -z "$token" ]; then
+              echo "تعذّر الرفع: لم يُعطِ GitHub رمز الهوية."
+              failed=1
+              continue
+            fi
+            echo "::add-mask::$token"
+            code="$(curl -sS -o resp.txt -w '%{http_code}' --max-time 60 -X POST "${NEUROFIX_SERVER}/lab/results" \
+              -H "Authorization: Bearer ${token}" -H "content-type: application/json" --data-binary "@${f}")" || code="000"
+            unset token
+            echo "$(dirname "$f" | xargs basename): رد السيرفر ${code} $(head -c 300 resp.txt 2>/dev/null || true)"
+            case "$code" in 2??) ;; *) failed=1 ;; esac
+          done
+          exit $failed

@@ -10,6 +10,10 @@ import type {
   RecipesExport,
   TransitionRequest,
   TransitionResult,
+  LiftRequest,
+  LiftResult,
+  SuspensionItem,
+  SuspensionsView,
 } from "./types";
 
 const ACTOR = "dev@neurofix.local";
@@ -219,7 +223,33 @@ export function mockRecipeStore() {
     if (reason.length < 1 || reason.length > 500) throw new ApiError(400, "invalid_reason");
   };
   const lastPassed = (r: Rec) => r.labRuns.length > 0 && r.labRuns.every((x) => x.passed);
+  // محاكاة: الحزمة النشطة (الإصدار 8) تحوي كل وصفة Approved/Active، وإيقاف «من الوصفة» = كل وصفة Suspended لم يُرفع إيقافها.
+  // الإيقاف من الوصفة يبقى حتى يُرفع صراحة (حتى بعد NeedsRetest أو إعادة الاعتماد)، كما في السيرفر.
+  const fromRecipe = new Map<string, number>();
+  for (const r of recs) if (r.state === "Suspended") fromRecipe.set(r.def.id, Math.max(r.def.version, fromRecipe.get(r.def.id) ?? 0));
+  const suspensionItems = (manualIds: string[]): SuspensionItem[] => {
+    const pack = new Map(recs.filter((r) => r.state === "Approved" || r.state === "Active").map((r) => [r.def.id, r.def.version]));
+    return [...new Set([...fromRecipe.keys(), ...manualIds])].sort().map((id) => {
+      const manual = manualIds.includes(id);
+      const v = fromRecipe.get(id) ?? null;
+      const inPack = pack.get(id) ?? null;
+      const blockedBy = manual ? "manual_suspension" : v === null ? "not_recipe_suspension" : inPack !== null && inPack <= v ? "pack_contains_suspended_version" : null;
+      return { recipeId: id, suspendedVersion: v, manual, packRecipeVersion: inPack, liftable: blockedBy === null, blockedBy };
+    });
+  };
   return {
+    suspensions(manualIds: string[]): SuspensionsView {
+      return { activePackVersion: 8, items: suspensionItems(manualIds) };
+    },
+    lift(id: string, req: LiftRequest, manualIds: string[]): LiftResult {
+      if (req.confirmId !== id) throw new ApiError(400, "confirm_mismatch");
+      if (req.reason.trim().length < 1 || req.reason.length > 500) throw new ApiError(400, "invalid_reason");
+      const item = suspensionItems(manualIds).find((i) => i.recipeId === id);
+      if (!item) throw new ApiError(409, "not_suspended");
+      if (item.blockedBy) throw new ApiError(409, item.blockedBy);
+      fromRecipe.delete(id);
+      return { recipeId: id, lifted: true, packVersion: 8 };
+    },
     list(): RecipeSummary[] {
       return recs.map((r) => {
         const latest = [...r.labRuns].sort((a, b) => b.at.localeCompare(a.at))[0];
@@ -257,7 +287,10 @@ export function mockRecipeStore() {
         return apply(r, "Approved", req.canaryPercent!, req.reason);
       }
       if (r.state === "Approved" && to === "Active") throw new ApiError(409, "field_stats_required");
-      if ((r.state === "Approved" || r.state === "Active") && to === "Suspended") return apply(r, "Suspended", null, req.reason);
+      if ((r.state === "Approved" || r.state === "Active") && to === "Suspended") {
+        fromRecipe.set(id, Math.max(version, fromRecipe.get(id) ?? 0));
+        return apply(r, "Suspended", null, req.reason);
+      }
       if (r.state === "Suspended" && to === "NeedsRetest") return apply(r, "NeedsRetest", null, req.reason);
       if (["Proposed", "InLab", "LabPassed", "NeedsRetest"].includes(r.state) && to === "Rejected") return apply(r, "Rejected", null, req.reason);
       throw new ApiError(409, "transition_not_allowed");

@@ -119,5 +119,16 @@ export function mockApi(): AdminApi {
       await delay();
       return store.export();
     },
+    async listSuspensions() {
+      await delay();
+      return store.suspensions(flags.suspended.recipeIds);
+    },
+    async liftSuspension(id, req) {
+      await delay(300);
+      const r = store.lift(id, req, flags.suspended.recipeIds);
+      flags = { ...flags, suspended: { ...flags.suspended, recipeIds: flags.suspended.recipeIds.filter((x) => x !== id) } };
+      log("recipe.lift_suspension", id);
+      return r;
+    },
   };
 }

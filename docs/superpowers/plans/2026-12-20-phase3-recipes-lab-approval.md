@@ -124,12 +124,13 @@
 | Proposed، NeedsRetest | InLab | lab | أول نتيجة على هذه البصمة |
 | InLab | LabPassed | lab | آخر نتيجة لكل صورة مطلوبة (`windows-2022`، `windows-2025`) على نفس البصمة ناجحة |
 | LabPassed، Approved، Active | NeedsRetest | lab | نتيجة فاشلة من `main` (لا إيقاف تلقائي؛ تنبيه في اللوحة) |
-| LabPassed | Approved | admin | آخر النتائج ناجحة؛ `canaryPercent` ∈ {5,25,100}؛ يرفع إيقاف KV للوصفة إن وُجد |
+| LabPassed | Approved | admin | آخر النتائج ناجحة لكل صورة على البصمة نفسها **والإيداع نفسه** (`app_commit`)؛ `canaryPercent` ∈ {5,25,100}؛ **لا يرفع إيقاف KV أبداً** (مراجعة أمنية م3) |
 | Approved | Approved | admin | تغيير نسبة Canary |
 | Approved | Active | — | **م3: دائماً 409 `field_stats_required`** (م6) |
 | LabPassed | Active | admin | `activate-legacy` فقط: المعرّف من الخمس أعلاه، `version` = 1 |
 | Approved، Active | Suspended | admin | يضيف المعرّف إلى `suspended.recipeIds` في KV فوراً |
-| Suspended | NeedsRetest | admin | قرار المطوّر؛ إيقاف KV يبقى حتى إعادة الاعتماد |
+| Suspended | NeedsRetest | admin | قرار المطوّر؛ إيقاف KV يبقى |
+| (إيقاف KV) | رفع الإيقاف | admin | إجراء مستقل `POST /admin/recipes/:id/lift-suspension {reason, confirmId}` مع تدقيق؛ فقط لإيقاف مصدره انتقال `Suspended` (لا اليدوي من `/admin/flags`)، وفقط إن كانت الحزمة الموقّعة النشطة لا تحوي الوصفة أو تحوي إصداراً أحدث من أعلى إصدار موقوف (ترحيل `0003`) |
 | Proposed، InLab، LabPassed، NeedsRetest | Rejected | admin | سبب إلزامي؛ `Rejected` نهائية |
 
 ---

@@ -44,7 +44,11 @@ async function seed(state: RecipeState, canary: number | null = state === "Appro
     if (state === "Approved" || state === "Suspended") await set("Approved", 5);
     if (state === "Suspended") await set("Suspended");
     if (state === "Approved" && canary !== 5) await set("Approved", canary);
-    if (state === "Active") await set("Active");
+    // Active لوصفة غير قديمة: عبر Approved فقط (محفّز 0003).
+    if (state === "Active") {
+      await set("Approved", 5);
+      await set("Active");
+    }
     return { id, def };
   }
   await set(state);
@@ -170,7 +174,7 @@ describe("state machine (contract 5)", () => {
     expect(await errorOf(await legacy(id))).toBe("lab_not_passed");
   });
 
-  it("suspend_adds_kv_and_reapprove_removes", async () => {
+  it("suspend_adds_kv_and_reapprove_never_lifts", async () => {
     const id = uniqueId();
     const def = defText(id);
     await passBoth(def);
@@ -181,17 +185,18 @@ describe("state machine (contract 5)", () => {
     expect((await tr(id, { to: "Suspended" })).status).toBe(200);
     expect(await stateOf(id)).toEqual({ state: "Suspended", canary_percent: null });
     expect(await flags()).toContain(id);
+    const origin = await env.DB.prepare("SELECT origin, version FROM recipe_suspension_origins WHERE recipe_id = ?").bind(id).all();
+    expect(origin.results).toEqual([{ origin: "recipe", version: 1 }]);
 
     // Suspended → NeedsRetest (قرار المطوّر): الإيقاف يبقى.
     expect((await tr(id, { to: "NeedsRetest" })).status).toBe(200);
     expect(await flags()).toContain(id);
-    // المختبر يعيد الاختبار ← InLab ← LabPassed.
     await passBoth(def);
     expect((await stateOf(id))?.state).toBe("LabPassed");
-    expect(await flags()).toContain(id);
-    // إعادة الاعتماد ترفع الإيقاف.
+    // إعادة الاعتماد لا ترفع الإيقاف أبداً (الرفع إجراء مستقل صريح).
     expect((await tr(id, { to: "Approved", canaryPercent: 5 })).status).toBe(200);
-    expect(await flags()).not.toContain(id);
+    expect(await flags()).toContain(id);
+    // (اعتماد إصدار أحدث لا يرفعه أيضاً: انظر reapproving_v2_at_canary_keeps_v1_suspended_until_explicit_lift.)
   });
 
   it("concurrent_approve_second_gets_409", async () => {
@@ -270,6 +275,37 @@ describe("db triggers", () => {
   });
 });
 
+describe("db trigger 0003", () => {
+  it("db_trigger_labpassed_to_active_only_for_legacy_v1", async () => {
+    const at = new Date().toISOString();
+    const insert = async (id: string, version: number, def: string) => {
+      await env.DB.prepare(
+        "INSERT INTO recipes (recipe_id, version, definition_json, definition_sha256, state, canary_percent, created_at, updated_at) VALUES (?, ?, ?, ?, 'Proposed', NULL, ?, ?)",
+      ).bind(id, version, def, await sha256Hex(def), at, at).run();
+      await env.DB.prepare("UPDATE recipes SET state = 'LabPassed' WHERE recipe_id = ? AND version = ?").bind(id, version).run();
+    };
+    const toActive = (id: string, version: number) =>
+      env.DB.prepare("UPDATE recipes SET state = 'Active' WHERE recipe_id = ? AND version = ?").bind(id, version).run();
+    // وصفة جديدة LabPassed ← Active: ممنوع على مستوى القاعدة حتى لو أخطأ الكود.
+    const n = uniqueId();
+    await insert(n, 1, defText(n));
+    await expect(toActive(n, 1)).rejects.toThrow(/active_requires_approved_or_legacy/);
+    // معرّف قديم بإصدار 2: ممنوع.
+    const legacyId = "recipe.perf.disable_startup_machine";
+    const v2 = labFile(legacyId).replace('"version": 1', '"version": 2');
+    await insert(legacyId, 2, v2);
+    await expect(toActive(legacyId, 2)).rejects.toThrow(/active_requires_approved_or_legacy/);
+    // معرّف قديم بالإصدار 1: مسموح (استثناء «تفعيل وصفة قديمة»).
+    await insert(legacyId, 1, labFile(legacyId));
+    await toActive(legacyId, 1);
+    expect((await stateOf(legacyId))?.state).toBe("Active");
+    // Approved ← Active ما زال مسموحاً على مستوى القاعدة (المرحلة 6)؛ الكود يمنعه الآن بـ field_stats_required.
+    const ap = await seed("Approved");
+    await env.DB.prepare("UPDATE recipes SET state = 'Active', canary_percent = NULL WHERE recipe_id = ?").bind(ap.id).run();
+    expect((await stateOf(ap.id))?.state).toBe("Active");
+  });
+});
+
 describe("packs and export", () => {
   let nextPack = 1000;
   const recipeObj = (def: string, extra: Record<string, unknown>) => ({ ...(JSON.parse(def) as Record<string, unknown>), ...extra });
@@ -341,7 +377,8 @@ describe("packs and export", () => {
     for (const x of j.recipes) expect(parseRecipeText(JSON.stringify(x), true)).not.toBeNull();
     // والتصدير يُقبل كما هو في حزمة موقّعة.
     const s = await makeSigner();
-    expect((await uploadPack(s, packText(nextPack++, { recipes: j.recipes }))).status).toBe(201);
+    const up = await uploadPack(s, packText(nextPack++, { recipes: j.recipes }));
+    expect(up.status, await up.clone().text()).toBe(201);
   });
 });
 
@@ -422,5 +459,111 @@ describe("schema + admin views", () => {
       expect(x.actor_email).toBe(h.results[i]!.actor);
     });
     expect(h.results.filter((x) => x.actor === "dev@example.com").length).toBe(4);
+  });
+});
+
+describe("lifting recipe suspensions (explicit, never automatic)", () => {
+  let nextPack = 900000;
+  const recipeObj = (def: string, extra: Record<string, unknown>) => ({ ...(JSON.parse(def) as Record<string, unknown>), ...extra });
+  const lift = (id: string, body: Record<string, unknown> = {}) =>
+    post(`/admin/recipes/${id}/lift-suspension`, { reason: "الحزمة النشطة لم تعد تحوي الإصدار الموقوف", confirmId: id, ...body });
+  const kvIds = async () => ((await (await call("/v1/flags")).json()) as { suspended: { recipeIds: string[] } }).suspended.recipeIds;
+  type Sus = { activePackVersion: number | null; items: { recipeId: string; suspendedVersion: number | null; manual: boolean; packRecipeVersion: number | null; liftable: boolean; blockedBy: string | null }[] };
+  const suspensions = async () => (await (await admin("/admin/recipes/suspensions")).json()) as Sus;
+  const itemOf = async (id: string) => (await suspensions()).items.find((i) => i.recipeId === id);
+
+  it("lift_rule_pure_table", async () => {
+    const { liftBlock } = await import("../src/suspensions");
+    const pack = (m: Record<string, number>) => ({ version: 7, recipeVersions: new Map(Object.entries(m)) });
+    const id = "recipe.test.x_y";
+    expect(liftBlock(false, { recipeVersion: 1, manual: false }, pack({}), id)).toBe("not_suspended");
+    expect(liftBlock(true, { recipeVersion: 1, manual: true }, pack({}), id)).toBe("manual_suspension");
+    expect(liftBlock(true, { recipeVersion: null, manual: false }, pack({}), id)).toBe("not_recipe_suspension");
+    expect(liftBlock(true, { recipeVersion: 1, manual: false }, null, id)).toBe("no_active_pack");
+    expect(liftBlock(true, { recipeVersion: 2, manual: false }, pack({ [id]: 2 }), id)).toBe("pack_contains_suspended_version");
+    expect(liftBlock(true, { recipeVersion: 2, manual: false }, pack({ [id]: 1 }), id)).toBe("pack_contains_suspended_version");
+    expect(liftBlock(true, { recipeVersion: 2, manual: false }, pack({ [id]: 3 }), id)).toBeNull();
+    expect(liftBlock(true, { recipeVersion: 2, manual: false }, pack({ other: 1 }), id)).toBeNull();
+  });
+
+  it("reapproving_v2_at_canary_keeps_v1_suspended_until_explicit_lift", async () => {
+    const s = await makeSigner();
+    const id = uniqueId();
+    const v1 = defText(id);
+    await passBoth(v1);
+    expect((await tr(id, { to: "Approved", canaryPercent: 100 })).status).toBe(200);
+    // حزمة نشطة فيها v1 بنسبة 100%.
+    expect((await uploadPack(s, packText(nextPack++, { recipes: [recipeObj(v1, { status: "Approved", canaryPercent: 100 })] }), undefined, "?activate=1")).status).toBe(201);
+    expect((await tr(id, { to: "Suspended" })).status).toBe(200);
+    expect(await kvIds()).toContain(id);
+
+    // اعتماد v2 بنسبة 5% لا يرفع إيقاف v1.
+    const v2 = defText(id, 2);
+    await passBoth(v2);
+    expect((await tr(id, { to: "Approved", canaryPercent: 5 }, 2)).status).toBe(200);
+    expect(await kvIds()).toContain(id);
+
+    // الحزمة النشطة ما زالت تحوي v1 ← الرفع مرفوض.
+    expect(await itemOf(id)).toMatchObject({ suspendedVersion: 1, manual: false, packRecipeVersion: 1, liftable: false, blockedBy: "pack_contains_suspended_version" });
+    const r1 = await lift(id);
+    expect(r1.status).toBe(409);
+    expect(await errorOf(r1)).toBe("pack_contains_suspended_version");
+    expect(await kvIds()).toContain(id);
+
+    // التصدير: v2 أحدث من كل إصدار موقوف ← لا يُدرج المعرّف في إيقاف الحزمة (وإلا لأوقفت الحزمةُ v2 نفسه).
+    const ex = (await (await admin("/admin/recipes/export")).json()) as { recipes: Record<string, unknown>[]; suspendedRecipeIds: string[] };
+    expect(ex.recipes.filter((x) => x["id"] === id).map((x) => x["version"])).toEqual([2]);
+    expect(ex.suspendedRecipeIds).not.toContain(id);
+    // حزمة جديدة نشطة فيها v2 فقط.
+    expect((await uploadPack(s, packText(nextPack++, { recipes: [recipeObj(v2, { status: "Approved", canaryPercent: 5 })] }), undefined, "?activate=1")).status).toBe(201);
+    expect(await itemOf(id)).toMatchObject({ packRecipeVersion: 2, liftable: true, blockedBy: null });
+
+    // تأكيد مكتوب وسبب إلزاميان.
+    expect(await errorOf(await lift(id, { confirmId: "recipe.perf.other" }))).toBe("confirm_mismatch");
+    expect(await errorOf(await lift(id, { reason: " " }))).toBe("invalid_reason");
+    expect(await errorOf(await lift(id, { extra: 1 }))).toBe("invalid_body");
+    const ok = await lift(id);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ recipeId: id, lifted: true });
+    expect(await kvIds()).not.toContain(id);
+    const a = await env.DB.prepare("SELECT actor_email, details_json FROM audit_log WHERE action = 'recipe.lift_suspension' ORDER BY id DESC LIMIT 1")
+      .first<{ actor_email: string; details_json: string }>();
+    expect(a?.actor_email).toBe("dev@example.com");
+    expect(JSON.parse(a!.details_json)).toMatchObject({ recipeId: id, suspendedVersion: 1, packRecipeVersion: 2 });
+    // مرة ثانية ← ليس موقوفاً.
+    expect(await errorOf(await lift(id))).toBe("not_suspended");
+  });
+
+  it("manual_or_unknown_origin_suspension_never_lifted_from_recipes", async () => {
+    const id = uniqueId();
+    await passBoth(defText(id));
+    expect((await tr(id, { to: "Approved", canaryPercent: 5 })).status).toBe(200);
+    expect((await tr(id, { to: "Suspended" })).status).toBe(200);
+    // المطوّر أضافه يدوياً أيضاً من صفحة الأعلام ← يبقى يدوياً.
+    const cur = (await (await admin("/admin/flags")).json()) as { suspended: { brickIds: string[]; recipeIds: string[] } };
+    const manualId = uniqueId();
+    const set = await post("/admin/flags", { suspended: { recipeIds: [...cur.suspended.recipeIds, manualId] } });
+    expect(set.status).toBe(200);
+    expect(await itemOf(manualId)).toMatchObject({ manual: true, suspendedVersion: null, liftable: false, blockedBy: "manual_suspension" });
+    expect(await errorOf(await lift(manualId))).toBe("manual_suspension");
+    expect(await kvIds()).toContain(manualId);
+
+    // معرّف موقوف بالوصفة ثم أُضيف يدوياً؟ نحاكيه: إيقاف يدوي لمعرّف موقوف أصلاً لا يضيف «يدوي» (لم يتغيّر شيء)،
+    // لكن حذفه يدوياً ثم إضافته يدوياً يجعله يدوياً.
+    const withoutId = (await kvIds()).filter((x) => x !== id);
+    expect((await post("/admin/flags", { suspended: { recipeIds: withoutId } })).status).toBe(200);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM recipe_suspension_origins WHERE recipe_id = ?").bind(id).first<{ n: number }>())?.n).toBe(0);
+    expect((await post("/admin/flags", { suspended: { recipeIds: [...withoutId, id] } })).status).toBe(200);
+    expect(await errorOf(await lift(id))).toBe("manual_suspension");
+
+    // معرّف في KV بلا مصدر معروف (قبل الترحيل 0003) ← يُعامل كيدوي.
+    const legacyKv = uniqueId();
+    const f = (await (await admin("/admin/flags")).json()) as Record<string, unknown> & { suspended: { recipeIds: string[] } };
+    f.suspended.recipeIds.push(legacyKv);
+    await env.FLAGS.put("config", JSON.stringify(f));
+    expect(await errorOf(await lift(legacyKv))).toBe("not_recipe_suspension");
+    const ex = (await (await admin("/admin/recipes/export")).json()) as { suspendedRecipeIds: string[] };
+    expect(ex.suspendedRecipeIds).toContain(legacyKv);
+    expect(ex.suspendedRecipeIds).toContain(manualId);
   });
 });

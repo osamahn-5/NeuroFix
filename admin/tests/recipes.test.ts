@@ -6,7 +6,11 @@ import {
   actionReady,
   allowedActions,
   approveReady,
+  canLift,
   confirmIdMatches,
+  describeSuspension,
+  LIFT_BLOCK_LABELS,
+  LIFT_RULE_AR,
   describePrecondition,
   needsRetestIds,
   safeSourceUrl,
@@ -127,13 +131,19 @@ describe("api_wraps_contract_4_paths", () => {
     await api.transitionRecipe(ID, 1, { to: "Approved", canaryPercent: 25, reason: "سبب", confirmId: ID });
     await api.activateLegacyRecipe(ID, 1, { reason: "سبب", confirmId: ID });
     await api.exportRecipes();
+    await api.listSuspensions();
+    await api.liftSuspension(ID, { reason: "سبب", confirmId: ID });
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       "GET /admin/recipes",
       `GET /admin/recipes/${ID}/1`,
       `POST /admin/recipes/${ID}/1/transition`,
       `POST /admin/recipes/${ID}/1/activate-legacy`,
       "GET /admin/recipes/export",
+      "GET /admin/recipes/suspensions",
+      `POST /admin/recipes/${ID}/lift-suspension`,
     ]);
+    expect(JSON.parse(String(calls[6]!.body))).toEqual({ reason: "سبب", confirmId: ID });
+    expect(new Headers(calls[6]!.headers).get("Content-Type")).toBe("application/json");
     expect(JSON.parse(String(calls[2]!.body))).toEqual({ to: "Approved", canaryPercent: 25, reason: "سبب", confirmId: ID });
     expect(JSON.parse(String(calls[3]!.body))).toEqual({ reason: "سبب", confirmId: ID });
     expect(new Headers(calls[2]!.headers).get("Content-Type")).toBe("application/json");
@@ -152,6 +162,44 @@ describe("api_wraps_contract_4_paths", () => {
     const { api, calls } = fake();
     await expect(api.getRecipe("../admin/flags", 1)).rejects.toMatchObject({ status: 400 });
     await expect(api.getRecipe(ID, 0)).rejects.toMatchObject({ status: 400 });
+    await expect(api.liftSuspension("../admin/flags", { reason: "س", confirmId: "x" })).rejects.toMatchObject({ status: 400 });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("رفع إيقاف الأجهزة: إجراء صريح لا تلقائي", () => {
+  const item = (over: Record<string, unknown> = {}) => ({
+    recipeId: ID, suspendedVersion: 1, manual: false, packRecipeVersion: 2, liftable: true, blockedBy: null, ...over,
+  }) as Parameters<typeof canLift>[0];
+
+  it("lift_button_only_when_server_allows_and_not_manual", () => {
+    expect(canLift(item())).toBe(true);
+    expect(canLift(item({ liftable: false, blockedBy: "pack_contains_suspended_version" }))).toBe(false);
+    expect(canLift(item({ manual: true, liftable: false, blockedBy: "manual_suspension" }))).toBe(false);
+    expect(canLift(item({ suspendedVersion: null, liftable: false, blockedBy: "not_recipe_suspension" }))).toBe(false);
+    // حتى لو أخطأ السيرفر وقال liftable مع إيقاف يدوي: لا زر.
+    expect(canLift(item({ manual: true }))).toBe(false);
+  });
+
+  it("lift_rule_and_reasons_in_fusha", () => {
+    expect(LIFT_RULE_AR).toContain("لا يُرفع إيقاف وصفة عن الأجهزة تلقائياً");
+    for (const k of ["not_suspended", "manual_suspension", "not_recipe_suspension", "no_active_pack", "pack_contains_suspended_version"] as const) {
+      expect(LIFT_BLOCK_LABELS[k]).toMatch(/[\u0600-\u06FF]/);
+    }
+    expect(describeSuspension(item())).toContain("من الوصفة (حتى الإصدار 1)");
+    expect(describeSuspension(item({ manual: true, suspendedVersion: null, packRecipeVersion: null }))).toContain("يدوي");
+  });
+
+  it("mock_reapprove_keeps_suspension_until_explicit_lift", async () => {
+    const api = mockApi();
+    const s1 = await api.listSuspensions();
+    const sus = s1.items.find((i) => i.suspendedVersion !== null)!;
+    expect(sus).toBeDefined();
+    // إعادة الاختبار لا ترفع الإيقاف.
+    await api.transitionRecipe(sus.recipeId, sus.suspendedVersion!, { to: "NeedsRetest", reason: "س", confirmId: sus.recipeId });
+    expect((await api.listSuspensions()).items.map((i) => i.recipeId)).toContain(sus.recipeId);
+    await expect(api.liftSuspension(sus.recipeId, { reason: "س", confirmId: "no" })).rejects.toMatchObject({ status: 400 });
+    await api.liftSuspension(sus.recipeId, { reason: "س", confirmId: sus.recipeId });
+    expect((await api.listSuspensions()).items.map((i) => i.recipeId)).not.toContain(sus.recipeId);
   });
 });

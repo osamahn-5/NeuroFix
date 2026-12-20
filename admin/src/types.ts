@@ -187,3 +187,34 @@ export interface RecipesExport {
   recipes: unknown[];
   suspendedRecipeIds: string[];
 }
+
+// ───── إيقافات الوصفات على الأجهزة (KV) ورفعها الصريح ─────
+
+/** سبب منع «رفع الإيقاف» كما يردّه السيرفر. */
+export type LiftBlock = "not_suspended" | "manual_suspension" | "not_recipe_suspension" | "no_active_pack" | "pack_contains_suspended_version";
+
+/** GET /admin/recipes/suspensions (عنصر واحد). */
+export interface SuspensionItem {
+  recipeId: string;
+  /** أعلى إصدار أوقفه انتقال «إيقاف»، أو null إن لم يكن الإيقاف من الوصفة. */
+  suspendedVersion: number | null;
+  /** أُضيف يدوياً من صفحة الأعلام. */
+  manual: boolean;
+  /** إصدار الوصفة في الحزمة النشطة، أو null إن لم تكن فيها. */
+  packRecipeVersion: number | null;
+  liftable: boolean;
+  blockedBy: LiftBlock | null;
+}
+export interface SuspensionsView {
+  activePackVersion: number | null;
+  items: SuspensionItem[];
+}
+export interface LiftRequest {
+  reason: string;
+  confirmId: string;
+}
+export interface LiftResult {
+  recipeId: string;
+  lifted: true;
+  packVersion: number;
+}

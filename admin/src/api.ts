@@ -7,6 +7,9 @@ import type {
   Overview,
   PackSummary,
   LegacyRequest,
+  LiftRequest,
+  LiftResult,
+  SuspensionsView,
   RecipeDetail,
   RecipeSummary,
   RecipesExport,
@@ -37,6 +40,9 @@ export interface AdminApi {
   transitionRecipe(id: string, version: number, req: TransitionRequest): Promise<TransitionResult>;
   activateLegacyRecipe(id: string, version: number, req: LegacyRequest): Promise<TransitionResult>;
   exportRecipes(): Promise<RecipesExport>;
+  // إيقافات الأجهزة: لا تُرفع تلقائياً أبداً، فقط بهذا الإجراء الصريح.
+  listSuspensions(): Promise<SuspensionsView>;
+  liftSuspension(id: string, req: LiftRequest): Promise<LiftResult>;
 }
 
 export class ApiError extends Error {
@@ -167,6 +173,12 @@ export function createHttpApi(base = "", fetchImpl: typeof fetch = fetch): Admin
     activateLegacyRecipe: async (id, version, req) =>
       call<TransitionResult>("POST", `${recipePath(id, version)}/activate-legacy`, JSON.stringify(req), json),
     exportRecipes: () => call<RecipesExport>("GET", "/admin/recipes/export"),
+    listSuspensions: () => call<SuspensionsView>("GET", "/admin/recipes/suspensions"),
+    liftSuspension: async (id, req) => {
+      // المسار يأخذ المعرّف فقط؛ نتحقق من شكله بنفس قاعدة recipePath.
+      const path = recipePath(id, 1).replace(/\/1$/, "");
+      return call<LiftResult>("POST", `${path}/lift-suspension`, JSON.stringify(req), json);
+    },
   };
 }
 

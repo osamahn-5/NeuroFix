@@ -3,6 +3,7 @@ import type { Context, Hono } from "hono";
 import { readLimited } from "./bytes";
 import type { AppVars, Env } from "./env";
 import { loadFlags } from "./flags";
+import { loadOrigins, recordRecipeSuspension } from "./suspensions";
 import {
   CANARY_PERCENTS, LEGACY_RECIPE_IDS, RECIPE_ID_RE, RECIPE_STATES, parseStrictJson, sameDefinition, validateRecipe,
   type Json, type RecipeState,
@@ -157,22 +158,29 @@ export interface LabRunRow {
   at: string;
 }
 
-/** آخر نتيجة لكل صورة مطلوبة على البصمة نفسها ناجحة؟ (current = نتيجة لم تُكتب بعد، تُحسب الأحدث). */
+/**
+ * آخر نتيجة لكل صورة مطلوبة على البصمة نفسها (definition_sha256) ناجحة، **ومن الإيداع نفسه** (app_commit):
+ * نجاح windows-2022 على إيداع قديم ونجاح windows-2025 على إيداع جديد لا يكفيان معاً.
+ * current = نتيجة لم تُكتب بعد، تُحسب الأحدث لصورتها.
+ */
 export async function labPassedAllImages(
-  db: D1Database, id: string, version: number, sha: string, current?: { image: string; passed: boolean },
+  db: D1Database, id: string, version: number, sha: string, current?: { image: string; passed: boolean; appCommit: string },
 ): Promise<boolean> {
+  const commits = new Set<string>();
   for (const image of REQUIRED_IMAGES) {
     if (current && current.image === image) {
       if (!current.passed) return false;
+      commits.add(current.appCommit);
       continue;
     }
     const r = await db.prepare(
-      `SELECT passed FROM lab_runs WHERE recipe_id = ? AND version = ? AND definition_sha256 = ? AND image = ?
+      `SELECT passed, app_commit FROM lab_runs WHERE recipe_id = ? AND version = ? AND definition_sha256 = ? AND image = ?
         ORDER BY id DESC LIMIT 1`,
-    ).bind(id, version, sha, image).first<{ passed: number }>();
+    ).bind(id, version, sha, image).first<{ passed: number; app_commit: string }>();
     if (!r || r.passed !== 1) return false;
+    commits.add(r.app_commit);
   }
-  return true;
+  return commits.size === 1;
 }
 
 // ───────────── فحص الحزمة قبل الحفظ ─────────────
@@ -258,9 +266,26 @@ export function registerRecipeRoutes(app: App): void {
     const { results } = await c.env.DB.prepare(
       "SELECT * FROM recipes WHERE state IN ('Approved', 'Active') ORDER BY recipe_id, version",
     ).all<RecipeRow>();
-    const suspended = await c.env.DB.prepare("SELECT DISTINCT recipe_id FROM recipes WHERE state = 'Suspended'").all<{ recipe_id: string }>();
+    const suspended = await c.env.DB.prepare("SELECT recipe_id, MAX(version) AS v FROM recipes WHERE state = 'Suspended' GROUP BY recipe_id")
+      .all<{ recipe_id: string; v: number }>();
     const flags = await loadFlags(c.env.FLAGS);
-    const suspendedIds = [...new Set([...suspended.results.map((r) => r.recipe_id), ...flags.suspended.recipeIds])].sort();
+    const origins = await loadOrigins(c.env.DB);
+    // أعلى إصدار موقوف لكل معرّف (من D1 ومن مصدر الإيقاف 'recipe').
+    const suspendedMax = new Map<string, number>();
+    for (const r of suspended.results) suspendedMax.set(r.recipe_id, r.v);
+    for (const [id, o] of origins) if (o.recipeVersion !== null) suspendedMax.set(id, Math.max(o.recipeVersion, suspendedMax.get(id) ?? 0));
+    const exportedMax = new Map<string, number>();
+    for (const r of results) exportedMax.set(r.recipe_id, Math.max(r.version, exportedMax.get(r.recipe_id) ?? 0));
+    // يبقى المعرّف موقوفاً في الحزمة إلا إذا صدّرنا إصداراً أحدث من كل إصدار موقوف، والإيقاف ليس يدوياً
+    // (يدوي = مصدر 'manual'، أو معرّف في KV بلا مصدر معروف). وإلا لأوقفت الحزمةُ الإصدارَ الجديد نفسه.
+    const candidates = new Set([...suspendedMax.keys(), ...flags.suspended.recipeIds]);
+    const suspendedIds = [...candidates].filter((id) => {
+      const o = origins.get(id);
+      const manualish = (o?.manual ?? false) || (flags.suspended.recipeIds.includes(id) && o === undefined);
+      if (manualish) return true;
+      const exported = exportedMax.get(id);
+      return exported === undefined || exported <= (suspendedMax.get(id) ?? 0);
+    }).sort();
     return c.json({
       recipes: results.map((r) => {
         const def = parseStrictJson(r.definition_json) as Record<string, Json>;
@@ -335,24 +360,23 @@ export function registerRecipeRoutes(app: App): void {
     });
     if (!r.ok) return c.json({ error: r.error }, r.error === "invalid_canary" ? 400 : 409);
 
-    // إيقاف KV: يُضاف عند Suspended، ويُرفع عند إعادة الاعتماد/التفعيل من LabPassed.
-    const kv = to === "Suspended" ? "add" : row.state === "LabPassed" && (to === "Approved" || to === "Active") ? "remove" : null;
+    // إيقاف KV: يُضاف عند Suspended فقط. لا يُرفع تلقائياً أبداً (لا عند إعادة الاعتماد ولا التفعيل):
+    // الرفع إجراء مستقل صريح (POST /admin/recipes/:id/lift-suspension، انظر suspensions.ts).
+    const kvAdd = to === "Suspended";
     const at = new Date().toISOString();
-    const res = await c.env.DB.batch(
-      transitionStatements(c.env.DB, {
-        recipeId: p.id, version: p.version, from: row.state, fromCanary: row.canary_percent, to, toCanary: r.canaryPercent,
-        actor: c.get("actorEmail"), reason: reason.trim(), at,
-        extra: { legacy: viaLegacy || undefined, kvSuspension: kv ?? undefined },
-      }),
-    );
+    const actor = c.get("actorEmail");
+    const stmts = transitionStatements(c.env.DB, {
+      recipeId: p.id, version: p.version, from: row.state, fromCanary: row.canary_percent, to, toCanary: r.canaryPercent,
+      actor, reason: reason.trim(), at,
+      extra: { legacy: viaLegacy || undefined, kvSuspension: kvAdd ? "add" : undefined },
+    });
+    if (kvAdd) stmts.push(recordRecipeSuspension(c.env.DB, p.id, p.version, actor, at));
+    const res = await c.env.DB.batch(stmts);
     if ((res[0]?.meta.changes ?? 0) !== 1) return c.json({ error: "state_changed" }, 409);
 
-    if (kv) {
+    if (kvAdd) {
       const flags = await loadFlags(c.env.FLAGS);
-      const ids = new Set(flags.suspended.recipeIds);
-      if (kv === "add") ids.add(p.id);
-      else ids.delete(p.id);
-      flags.suspended.recipeIds = [...ids];
+      flags.suspended.recipeIds = [...new Set([...flags.suspended.recipeIds, p.id])];
       await c.env.FLAGS.put("config", JSON.stringify(flags));
     }
     return c.json({ state: to, canaryPercent: r.canaryPercent });

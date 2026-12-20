@@ -9,6 +9,7 @@ import { installRateLimited } from "./ratelimit";
 import { handleLabResults } from "./lab";
 import { parseStrictJson } from "./recipe-schema";
 import { packRecipeMismatches, registerRecipeRoutes } from "./recipes";
+import { manualFlagStatements, registerSuspensionRoutes } from "./suspensions";
 
 const MAX_PACK_BYTES = 1024 * 1024;
 const MAX_TELEMETRY_BYTES = 64 * 1024;
@@ -181,6 +182,9 @@ app.post("/admin/flags", async (c) => {
   const before = await loadFlags(c.env.FLAGS);
   const next = applyFlagsUpdate(before, body);
   if (typeof next === "string") return c.json({ error: "invalid_flags", detail: next }, 400);
+  // مصدر الإيقاف: ما يضيفه المطوّر هنا «يدوي» ولا يرفعه «رفع الإيقاف» من صفحة الوصفات أبداً.
+  const originStmts = manualFlagStatements(c.env.DB, before.suspended.recipeIds, next.suspended.recipeIds, c.get("actorEmail"), new Date().toISOString());
+  if (originStmts.length > 0) await c.env.DB.batch(originStmts);
   await c.env.FLAGS.put("config", JSON.stringify(next));
   await audit(c.env, c.get("actorEmail"), "flags.update", { before, after: next });
   return c.json(next);
@@ -278,6 +282,7 @@ app.post("/admin/packs/:version/activate", async (c) => {
   return c.json({ version, active: true });
 });
 
+registerSuspensionRoutes(app);
 registerRecipeRoutes(app);
 
 app.get("/admin/audit", async (c) => {

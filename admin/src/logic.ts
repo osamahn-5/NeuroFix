@@ -1,4 +1,4 @@
-import type { CanaryPercent, Count, FlagsState, LabCheck, RecipeCondition, RecipeState, RecipeStepDef, Suspended } from "./types";
+import type { CanaryPercent, Count, FlagsState, LabCheck, LiftBlock, RecipeCondition, RecipeState, RecipeStepDef, Suspended, SuspensionItem } from "./types";
 
 export const K_THRESHOLD = 5;
 
@@ -247,4 +247,30 @@ export function fmtPercent(fraction: number): string {
 }
 export function fmtCanary(p: number | null): string {
   return p === null ? "—" : ltr(`${p}%`);
+}
+
+// ───── رفع إيقاف الأجهزة (إجراء صريح مستقل) ─────
+
+/** شرح القاعدة بالفصحى كما تُعرض فوق قائمة الإيقافات. */
+export const LIFT_RULE_AR =
+  "لا يُرفع إيقاف وصفة عن الأجهزة تلقائياً أبداً، حتى لو اعتمدت إصداراً جديداً منها. يُسمح بالرفع فقط إذا كان الإيقاف ناتجاً عن إجراء «إيقاف» على الوصفة (لا إيقافاً يدوياً من صفحة الأعلام)، وكانت الحزمة الموقّعة النشطة لا تحوي الإصدار الموقوف: إما لا تحوي الوصفة أصلاً، أو تحوي إصداراً أحدث منه. السبب: الأجهزة التي ما زالت تحمل حزمة فيها الإصدار الموقوف ستعود إلى تنفيذه فوراً عند رفع الإيقاف، مهما كانت نسبة Canary للإصدار الجديد.";
+
+export const LIFT_BLOCK_LABELS: Record<LiftBlock, string> = {
+  not_suspended: "الوصفة غير موقوفة على الأجهزة.",
+  manual_suspension: "إيقاف يدوي من صفحة الأعلام: يُرفع من الصفحة نفسها فقط.",
+  not_recipe_suspension: "مصدر الإيقاف غير معروف (أُضيف قبل تسجيل المصادر): يُعامل كإيقاف يدوي ويُرفع من صفحة الأعلام فقط.",
+  no_active_pack: "لا توجد حزمة موقّعة نشطة بعد. وقّع حزمة جديدة وفعّلها أولاً.",
+  pack_contains_suspended_version: "الحزمة النشطة ما زالت تحوي الإصدار الموقوف (أو أقدم منه). صدّر الوصفات ووقّع حزمة جديدة فيها إصدار أحدث أو بلا هذه الوصفة، ثم فعّلها.",
+};
+
+/** وصف حالة إيقاف واحد لصف الجدول. */
+export function describeSuspension(i: SuspensionItem): string {
+  const origin = i.manual ? "يدوي" : i.suspendedVersion !== null ? `من الوصفة (حتى الإصدار ${i.suspendedVersion})` : "غير معروف";
+  const inPack = i.packRecipeVersion === null ? "غير موجودة في الحزمة النشطة" : `الإصدار ${i.packRecipeVersion} في الحزمة النشطة`;
+  return `المصدر: ${origin} · ${inPack}`;
+}
+
+/** زر «رفع الإيقاف» يظهر فقط حين يسمح السيرفر (السيرفر هو المرجع ويعيد التحقق عند التنفيذ). */
+export function canLift(i: SuspensionItem): boolean {
+  return i.liftable && i.blockedBy === null && !i.manual && i.suspendedVersion !== null;
 }

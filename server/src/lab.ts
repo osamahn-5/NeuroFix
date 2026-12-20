@@ -193,7 +193,7 @@ export async function handleLabResults(c: Ctx): Promise<Response> {
     };
     if (state === "Proposed" || state === "NeedsRetest") step("InLab", {});
     if (state === "InLab") {
-      const all = await labPassedAllImages(db, r.recipeId, r.version, r.definitionSha256, { image: parsed.image, passed: r.passed });
+      const all = await labPassedAllImages(db, r.recipeId, r.version, r.definitionSha256, { image: parsed.image, passed: r.passed, appCommit: parsed.appCommit });
       step("LabPassed", { labPassedAllImages: all });
     } else if (!r.passed) {
       // LabPassed/Approved/Active ← NeedsRetest (لا إيقاف تلقائي؛ تنبيه في اللوحة).
