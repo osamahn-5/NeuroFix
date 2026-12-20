@@ -27,7 +27,7 @@ public abstract class StartupScenario : ILabScenario
 
     public string RecipeId { get; }
 
-    private IEnumerable<string> AllNames => FakeNames.Append(EssentialSentinel);
+    private static IEnumerable<string> AllNames => FakeNames.Append(EssentialSentinel);
 
     public Task InjectAsync(CancellationToken ct)
     {
@@ -91,7 +91,7 @@ public abstract class StartupScenario : ILabScenario
         return Task.CompletedTask;
     }
 
-    private void DeleteApproved(RegistryKey hive)
+    private static void DeleteApproved(RegistryKey hive)
     {
         using var approved = hive.OpenSubKey(ApprovedPath, writable: true);
         foreach (var name in AllNames)
