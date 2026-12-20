@@ -10,6 +10,10 @@
     <NoWarn>$(NoWarn);CA1032;CA1064</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- نفس محلّل الوصفات الذي يستخدمه التطبيق: ما تقبله الأداة يقبله الجهاز حرفياً -->
+    <ProjectReference Include="..\..\src\NeuroFix.Core\NeuroFix.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="NeuroFix.PackSigner.Tests" />
   </ItemGroup>
 </Project>
