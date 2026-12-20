@@ -1,6 +1,6 @@
 # م3: الوصفات + المختبر أ + الاعتماد — خطة التنفيذ
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (single agent, one task at a time — no subagents, no parallel work) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **الهدف:** لا يُنفَّذ على أي جهاز إصلاحٌ إلا عبر «وصفة» موقّعة داخل حزمة المعرفة، اجتازت المختبر الآلي (حقن عطل ← اكتشاف ← تنفيذ ← تحقق ← تراجع مُتحقَّق منه) واعتمدها المطوّر من اللوحة؛ ولا تنتقل وصفة إلى `Approved` دون `LabPassed`.
 
@@ -12,8 +12,8 @@
 
 ## القيود العامة
 - كل قيود المراحل السابقة سارية (CLAUDE.md، الفصحى في نصوص التطبيق واللوحة، لا أسرار في المستودع، `TreatWarningsAsErrors`).
-- **التحقق:** .NET عبر CI (افتح PR مسودة عبر `curl -X POST https://api.github.com/repos/osamahn-5/NeuroFix/pulls`، ثم تابع `/actions/workflows/451299383/runs?branch=<b>&per_page=1`، وللمختبر سير `lab.yml`). TypeScript محلياً بـ `npm test` و`npx tsc --noEmit` ثم في وظائف CI القائمة.
-- **فرع لكل مهمة:** `task/p3-<حرف>-<اسم>`، ورسائل الإيداع بالعربية، وطلب دمج لكل مهمة.
+- **التحقق:** .NET عبر CI بعد الدفع إلى `main` (تابع `/actions/workflows/451299383/runs?branch=main&per_page=1`، وللمختبر سير `lab.yml`). TypeScript محلياً بـ `npm test` و`npx tsc --noEmit` قبل الدفع ثم في وظائف CI القائمة. اجمع العمل قبل الدفع لتوفير الدقائق (انظر CLAUDE.md).
+- **وكيل واحد ومهمة واحدة في كل مرة، مباشرة على `main`** (لا فروع ولا طلبات دمج)، ورسائل الإيداع بالعربية. الترتيب: 0 ← A ← B ← C ← D ← E ← F. عبارات «فرع …، PR» و«بالتوازي» أدناه ملغاة: المقصود «CI أخضر على `main`».
 - **الوصفة لا تملك إلا الإشارة إلى لبنات مسجّلة**؛ قيم المعاملات من الأدلة غير موثوقة وتمر على `FixParameterValidator` ثم `FixPlanValidator` كالمعتاد. لا دمج نصوص (لا `"C:\\" + {{x}}`): العنصر النائب يملأ قيمة المعامل كاملة أو لا شيء.
 - **مستوى الوصفة و`RequiresAdmin` يُحسبان من لبناتها** (أعلى مستوى بين اللبنات؛ `true` إن احتاجت لبنة واحدة صلاحيات مدير) ولا يُكتبان في JSON.
 - **قاعدة العميل:** لا ينفّذ إلا `Active`، أو `Approved` إذا كان الجهاز ضمن Canary. الجهاز ضمن Canary فقط إن وافق على المشاركة وله `installId`؛ `CanaryGate`: أول 4 بايتات (big-endian) من SHA-256 لـ UTF-8 `installId + ":" + recipeId`، باقي القسمة على 100 `<` `canaryPercent`. نسب Canary المسموحة: `5`، `25`، `100` فقط.
@@ -42,7 +42,7 @@
 | E المختبر أ | Opus | `lab/**` عدا `lab/recipes/**`، `tests/NeuroFix.Lab.Tests/**`، `.github/workflows/lab.yml`، `NeuroFix.slnx` | 0؛ يُدمج بعد A وB |
 | F التجميع + النشر + مراجعة أمنية | Opus | `src/NeuroFix.Composition/**`، `tests/NeuroFix.Composition.Tests/**`، `src/NeuroFix.App/**`، `server/deploy/**` | A–E |
 
-بعد دمج Task 0: **A وB وC وD وE بالتوازي**. E يبرمج مقابل واجهات A وB الحرفية أدناه، ويُدمج بعدهما (اختباراته الخاصة تستخدم بدائل وهمية). العقود التالية حرفية.
+بعد Task 0: **A ثم B ثم C ثم D ثم E ثم F، واحدة تلو الأخرى** (وكيل واحد). E يبرمج مقابل واجهات A وB الحرفية أدناه، وقد صارت موجودة عند الوصول إليه. العقود التالية حرفية.
 
 ### العقد 1: الوصفة في JSON (`lab/recipes/<id>.json` وداخل `pack.json`)
 ```json

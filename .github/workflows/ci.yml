@@ -1,22 +1,88 @@
 name: ci
+
+# توفير دقائق GitHub Actions:
+# - كل وظيفة تعمل فقط إذا تغيّرت ملفاتها (وظيفة changes تقرر).
+# - أي تشغيل قديم على نفس الفرع يُلغى عند وصول إيداع أحدث.
+# - لقطات الشاشة (ويندوز، مكلفة) لا تعمل إلا عند الطلب:
+#   زر "Run workflow" مع اختيار screenshots، أو كلمة [لقطات] في رسالة الإيداع.
+# - تشغيل يدوي من زر "Run workflow" يشغّل كل الفحوص.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      screenshots:
+        description: "التقاط صور الشاشة أيضاً"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      dotnet: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.dotnet == 'true' }}
+      server: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.server == 'true' }}
+      admin: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.admin == 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name != 'workflow_dispatch'
+      - uses: dorny/paths-filter@v4
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: |
+            dotnet:
+              - 'src/**'
+              - 'tests/**'
+              - 'tools/**'
+              - 'lab/**'
+              - 'NeuroFix.slnx'
+              - 'global.json'
+              - '*.props'
+              - '.editorconfig'
+              - '.github/workflows/ci.yml'
+            server:
+              - 'server/**'
+              - 'tests/fixtures/**'
+              - 'lab/recipes/**'
+              - '.github/workflows/ci.yml'
+            admin:
+              - 'admin/**'
+              - 'tests/fixtures/**'
+              - '.github/workflows/ci.yml'
+
   ci:
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '*.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
       - run: dotnet restore NeuroFix.slnx
       - run: dotnet build NeuroFix.slnx -c Release --no-restore
       - run: dotnet test NeuroFix.slnx -c Release --no-build --logger "console;verbosity=normal"
+
   server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,7 +98,10 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
+
   admin:
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,14 +117,23 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
+
   screenshots:
     needs: ci
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.screenshots) ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[لقطات]'))
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '*.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
       - run: dotnet build src/NeuroFix.App/NeuroFix.App.csproj -c Release -p:Platform=x64
       - name: Capture screenshots
         shell: pwsh
@@ -105,3 +183,4 @@ jobs:
           name: screenshots
           path: ${{ runner.temp }}/shots
           if-no-files-found: warn
+          retention-days: 3
