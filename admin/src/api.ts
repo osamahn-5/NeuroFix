@@ -6,6 +6,12 @@ import type {
   Outcome,
   Overview,
   PackSummary,
+  LegacyRequest,
+  RecipeDetail,
+  RecipeSummary,
+  RecipesExport,
+  TransitionRequest,
+  TransitionResult,
   UploadResult,
   WireAudit,
   WireByBrick,
@@ -25,6 +31,12 @@ export interface AdminApi {
   activatePack(version: number): Promise<void>;
   audit(): Promise<AuditEntry[]>;
   byBrick(): Promise<ByBrickRow[]>;
+  // م3: العقد 4
+  listRecipes(): Promise<RecipeSummary[]>;
+  getRecipe(id: string, version: number): Promise<RecipeDetail>;
+  transitionRecipe(id: string, version: number, req: TransitionRequest): Promise<TransitionResult>;
+  activateLegacyRecipe(id: string, version: number, req: LegacyRequest): Promise<TransitionResult>;
+  exportRecipes(): Promise<RecipesExport>;
 }
 
 export class ApiError extends Error {
@@ -91,6 +103,13 @@ export function fromWireByBrick(w: WireByBrick): ByBrickRow[] {
   }));
 }
 
+/** /admin/recipes/:id/:version بعد التحقق من الشكل (المعرّف بنمط العقد 1، والإصدار عدد صحيح موجب). */
+export function recipePath(id: string, version: number): string {
+  if (!/^recipe(\.[a-z0-9_]+){2,4}$/.test(id) || id.length > 80) throw new ApiError(400, "معرّف وصفة غير صالح");
+  if (!Number.isInteger(version) || version < 1) throw new ApiError(400, "رقم إصدار غير صالح");
+  return `/admin/recipes/${encodeURIComponent(id)}/${version}`;
+}
+
 export function createHttpApi(base = "", fetchImpl: typeof fetch = fetch): AdminApi {
   async function call<T>(method: string, path: string, body?: BodyInit, headers?: HeadersInit): Promise<T> {
     const res = await fetchImpl(`${base}${path}`, { method, body, headers, credentials: "same-origin" });
@@ -120,6 +139,12 @@ export function createHttpApi(base = "", fetchImpl: typeof fetch = fetch): Admin
     },
     audit: async () => fromWireAudit(await call<WireAudit>("GET", "/admin/audit")),
     byBrick: async () => fromWireByBrick(await call<WireByBrick>("GET", "/admin/telemetry/by-brick")),
+    listRecipes: () => call<RecipeSummary[]>("GET", "/admin/recipes"),
+    getRecipe: async (id, version) => call<RecipeDetail>("GET", recipePath(id, version)),
+    transitionRecipe: async (id, version, req) => call<TransitionResult>("POST", `${recipePath(id, version)}/transition`, JSON.stringify(req), json),
+    activateLegacyRecipe: async (id, version, req) =>
+      call<TransitionResult>("POST", `${recipePath(id, version)}/activate-legacy`, JSON.stringify(req), json),
+    exportRecipes: () => call<RecipesExport>("GET", "/admin/recipes/export"),
   };
 }
 

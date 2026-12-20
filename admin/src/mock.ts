@@ -2,6 +2,7 @@ import type { AdminApi } from "./api";
 import { ApiError } from "./api";
 import type { AuditEntry, ByBrickRow, FlagsState, Overview, PackSummary } from "./types";
 import { validatePackFiles } from "./logic";
+import { mockRecipeStore } from "./mock-recipes";
 
 const delay = (ms = 180) => new Promise((r) => setTimeout(r, ms));
 
@@ -33,6 +34,7 @@ export function mockApi(): AdminApi {
     { id: "perf.set_power_plan", kind: "brick", windowsBuild: "22631", n: 91, improved: 40, rolledBack: 5 },
     { id: "perf.disable_startup_machine", kind: "brick", windowsBuild: "19045", n: "<5", improved: "<5", rolledBack: "<5" },
   ];
+  const store = mockRecipeStore();
   const nextId = () => audit.reduce((m, a) => Math.max(m, a.id), 0) + 1;
   const log = (action: string, detail: string) =>
     audit.unshift({ id: nextId(), at: new Date().toISOString(), actor: "dev@neurofix.local", action, detail });
@@ -92,6 +94,30 @@ export function mockApi(): AdminApi {
     async byBrick() {
       await delay();
       return structuredClone(rows);
+    },
+    async listRecipes() {
+      await delay();
+      return store.list();
+    },
+    async getRecipe(id, version) {
+      await delay();
+      return store.get(id, version);
+    },
+    async transitionRecipe(id, version, req) {
+      await delay(300);
+      const r = store.transition(id, version, req);
+      log("recipe.transition", `${id} v${version} ← ${req.to}`);
+      return r;
+    },
+    async activateLegacyRecipe(id, version, req) {
+      await delay(300);
+      const r = store.activateLegacy(id, version, req);
+      log("recipe.activate_legacy", `${id} v${version}`);
+      return r;
+    },
+    async exportRecipes() {
+      await delay();
+      return store.export();
     },
   };
 }

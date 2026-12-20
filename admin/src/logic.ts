@@ -1,4 +1,4 @@
-import type { Count, FlagsState, Suspended } from "./types";
+import type { CanaryPercent, Count, FlagsState, LabCheck, RecipeCondition, RecipeState, RecipeStepDef, Suspended } from "./types";
 
 export const K_THRESHOLD = 5;
 
@@ -90,6 +90,8 @@ const ACTIONS: Record<string, string> = {
   "resume.brick": "إعادة تفعيل لبنة",
   "pack.upload": "رفع حزمة",
   "pack.activate": "تفعيل حزمة",
+  "recipe.transition": "تغيير حالة وصفة",
+  "recipe.activate_legacy": "تفعيل وصفة قديمة",
 };
 export function actionLabel(a: string): string {
   return ACTIONS[a] ?? a;
@@ -99,4 +101,150 @@ export function formatDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
+}
+
+// ───── الوصفات (م3) ─────
+
+
+export const STATE_LABELS: Record<RecipeState, string> = {
+  Proposed: "مقترحة",
+  InLab: "قيد الاختبار",
+  LabPassed: "اجتازت المختبر",
+  Approved: "معتمدة (Canary)",
+  Active: "منشورة",
+  Suspended: "موقوفة",
+  Rejected: "مرفوضة",
+  NeedsRetest: "تحتاج إعادة اختبار",
+};
+export const stateLabel = (s: string): string => (s in STATE_LABELS ? STATE_LABELS[s as RecipeState] : s);
+
+export const STATE_TONE: Record<RecipeState, "green" | "red" | "amber" | "blue" | "muted"> = {
+  Proposed: "muted",
+  InLab: "blue",
+  LabPassed: "blue",
+  Approved: "amber",
+  Active: "green",
+  Suspended: "red",
+  Rejected: "red",
+  NeedsRetest: "amber",
+};
+
+/** النسب المسموحة لوصفة جديدة: 5 ← 25 ← 100 فقط (قرار صاحب المشروع). */
+export const CANARY_CHOICES: CanaryPercent[] = [5, 25, 100];
+
+export type RecipeAction = "approve" | "changeCanary" | "reject" | "suspend" | "unsuspend" | "activateLegacy";
+
+/** الأزرار المسموحة لكل حالة (جدول العقد 5؛ الفاعل admin). السيرفر هو المرجع النهائي. */
+export function allowedActions(state: RecipeState, legacyEligible: boolean): RecipeAction[] {
+  switch (state) {
+    case "Proposed":
+    case "InLab":
+    case "NeedsRetest":
+      return ["reject"];
+    case "LabPassed":
+      return legacyEligible ? ["approve", "activateLegacy", "reject"] : ["approve", "reject"];
+    case "Approved":
+      return ["changeCanary", "suspend"];
+    case "Active":
+      return ["suspend"];
+    case "Suspended":
+      return ["unsuspend"];
+    default:
+      return [];
+  }
+}
+
+export const ACTION_LABELS: Record<RecipeAction, string> = {
+  approve: "اعتماد",
+  changeCanary: "تغيير النسبة",
+  reject: "رفض",
+  suspend: "إيقاف",
+  unsuspend: "إلغاء الإيقاف",
+  activateLegacy: "تفعيل وصفة قديمة",
+};
+
+/** زر التأكيد يُفعَّل فقط حين يطابق المكتوب معرّف الوصفة حرفياً، ومعه سبب غير فارغ (≤ 500). */
+export function confirmIdMatches(typed: string, recipeId: string): boolean {
+  return typed === recipeId;
+}
+export function reasonValid(reason: string): boolean {
+  const t = reason.trim();
+  return t.length >= 1 && t.length <= 500;
+}
+/** جاهزية نموذج الاعتماد/تغيير النسبة: نسبة مختارة من القائمة المسموحة + سبب + معرّف مطابق. */
+export function approveReady(f: { canary: number | null; reason: string; typedId: string }, recipeId: string): boolean {
+  return f.canary !== null && (CANARY_CHOICES as number[]).includes(f.canary) && reasonValid(f.reason) && confirmIdMatches(f.typedId, recipeId);
+}
+/** جاهزية بقية الإجراءات (رفض، إيقاف، إلغاء إيقاف، تفعيل قديمة). */
+export function actionReady(f: { reason: string; typedId: string }, recipeId: string): boolean {
+  return reasonValid(f.reason) && confirmIdMatches(f.typedId, recipeId);
+}
+
+/** روابط المصادر: https فقط (≤ 500)؛ غير ذلك يُعرض نصاً بلا رابط. */
+export function safeSourceUrl(url: string | null | undefined): string | null {
+  if (typeof url !== "string" || url.length === 0 || url.length > 500) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname !== "" ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const OP_LABELS: Record<string, string> = {
+  Eq: "=",
+  Gt: ">",
+  Gte: "≥",
+  Lt: "<",
+  Lte: "≤",
+  Exists: "موجود",
+};
+export function describeCondition(c: RecipeCondition): string {
+  if (c.op === "Exists") return `${c.field} موجود`;
+  const v = c.value ?? "";
+  return ltr(`${c.field} ${OP_LABELS[c.op] ?? c.op} ${v}`);
+}
+export function describePrecondition(p: { evidenceKind: string; where?: RecipeCondition[] }): string {
+  const conds = (p.where ?? []).map(describeCondition);
+  return conds.length === 0
+    ? `يوجد دليل من النوع ${ltr(p.evidenceKind)}`
+    : `يوجد دليل من النوع ${ltr(p.evidenceKind)} تتحقق فيه كل الشروط: ${conds.join("، ")}`;
+}
+export function describeStepArgs(s: RecipeStepDef): string[] {
+  return Object.entries(s.args ?? {}).map(([k, v]) => ltr(`${k} = ${v}`));
+}
+export function describeForEach(s: RecipeStepDef): string | null {
+  const f = s.forEach;
+  if (!f) return null;
+  const conds = (f.where ?? []).map(describeCondition);
+  return `لكل عنصر من ${ltr(f.evidenceKind)} (حتى ${f.max})${conds.length ? ` بشرط: ${conds.join("، ")}` : ""}`;
+}
+
+export const CHECK_LABELS: Record<LabCheck, string> = { pass: "نجح", fail: "فشل", not_reversible: "لا يُعكس" };
+export const LEVEL_LABELS: Record<string, string> = { Safe: "آمن", Medium: "متوسط", Sensitive: "حساس" };
+export const ROLLBACK_POLICY_LABELS: Record<string, string> = { auto: "تلقائي", ask: "بسؤال المستخدم", none: "بلا تراجع" };
+export const VERDICT_LABELS: Record<string, string> = { Improved: "تحسّن", NoChange: "بلا تغيّر", Worse: "ساء", Inconclusive: "غير حاسم" };
+export const SOURCE_KIND_LABELS: Record<string, string> = {
+  internal: "داخلي",
+  r1: "بحث 1",
+  r2: "بحث 2",
+  r3: "بحث 3",
+  r4: "بحث 4",
+  hypothesis: "فرضية",
+};
+export const shortCommit = (c: string): string => c.slice(0, 7);
+
+/** عدد الوصفات التي تحتاج إعادة اختبار (للتنبيه البارز). */
+export function needsRetestIds(rows: { recipeId: string; state: RecipeState }[]): string[] {
+  return rows.filter((r) => r.state === "NeedsRetest").map((r) => r.recipeId);
+}
+
+export function fmtNumber(n: number): string {
+  return ltr(new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n));
+}
+export function fmtPercent(fraction: number): string {
+  return ltr(`${Math.round(fraction * 100)}%`);
+}
+export function fmtCanary(p: number | null): string {
+  return p === null ? "—" : ltr(`${p}%`);
 }
