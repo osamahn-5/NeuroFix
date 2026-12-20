@@ -210,4 +210,15 @@
   <data name="Settings_Telemetry_F9" xml:space="preserve"><value>The day only, without the time.</value></data>
   <data name="Settings_Telemetry_Never" xml:space="preserve"><value>We never send: file names, paths, user or computer names, network addresses, or file or log contents.</value></data>
   <data name="Settings_Telemetry_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Result_Engine_NeedsDecision" xml:space="preserve"><value>The steps ran but measurements showed no clear improvement; you can undo them if you wish</value></data>
+  <data name="Result_Engine_RollbackNeedsAdmin" xml:space="preserve"><value>Measurements did not improve, and undoing these steps needs administrator rights</value></data>
+  <data name="Msg_recipe_plan_empty" xml:space="preserve"><value>No valid step remained in this recipe, so it was not run</value></data>
+  <data name="Msg_recipe_plan_mismatch" xml:space="preserve"><value>The plan did not match its recipe and was rejected before running</value></data>
+  <data name="Msg_recipe_duplicate_plan_id" xml:space="preserve"><value>Duplicate plan rejected before running</value></data>
+  <data name="Msg_recipe_metric_unknown" xml:space="preserve"><value>This recipe's result could not be measured, so it was not run</value></data>
+  <data name="Msg_recipe_metric_direction_mismatch" xml:space="preserve"><value>The recipe's metric is incompatible, so it was not run</value></data>
+  <data name="Msg_recipe_threshold_invalid" xml:space="preserve"><value>The recipe's measurement threshold is invalid, so it was not run</value></data>
+  <data name="Msg_recipe_metric_failed" xml:space="preserve"><value>The measurement could not be read before running, so nothing changed</value></data>
+  <data name="Msg_recipe_executor_error" xml:space="preserve"><value>An error occurred while running</value></data>
+  <data name="Msg_recipe_rollback_unavailable" xml:space="preserve"><value>Undoing needs administrator rights</value></data>
 </root>

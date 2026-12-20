@@ -1,7 +1,9 @@
 using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Diagnosis;
 using NeuroFix.Core.Fixes;
+using NeuroFix.Core.Knowledge;
 using NeuroFix.Core.Measurement;
+using NeuroFix.Core.Recipes;
 using NeuroFix.Sections.Performance.Fixes;
 using static NeuroFix.Composition.Tests.TestEngine;
 
@@ -28,11 +30,16 @@ public class EngineDataSourceTests
     private readonly List<string> _calls = [];
     private readonly InMemoryAuditLog _log = new();
 
-    // قرص ممتلئ + 4 عناصر إقلاع (2 للمستخدم، 2 للجهاز) + أحدها اسمه غير صالح + موفّر الطاقة.
-    private static List<Evidence> EverythingWrong(string scheme = "PowerSaver") =>
+    private const long GiB = 1024L * 1024 * 1024;
+
+    // قرص ممتلئ + مجلدات مؤقتة كبيرة + 4 عناصر إقلاع (2 للمستخدم، 2 للجهاز) + أحدها اسمه غير صالح + موفّر الطاقة.
+    internal static List<Evidence> EverythingWrong(string scheme = "PowerSaver") =>
     [
         SystemDisk(95),
         Power(scheme),
+        Temp("user_temp", 2 * GiB),
+        Temp("windows_temp", 2 * GiB),
+        Temp("update_cache", GiB / 2),
         .. Startup(
             ("Chat App", "HKCU_Run"),
             ("Recorder", "StartupFolder"),
@@ -54,16 +61,27 @@ public class EngineDataSourceTests
         Assert.False(plan.NeedsUac);
         Assert.All(plan.Steps, s => Assert.False(s.RequiresAdmin));
 
-        // وعلى مستوى FixPlan نفسها: كل خطوة مسجلة وتجتاز المدقق.
+        // وعلى مستوى FixPlan نفسها (مسار الوصفات): كل خطوة مسجلة وتجتاز المدقق.
         var registry = Registry(_calls);
-        var causes = RuleEngine.Evaluate(EverythingWrong(), Rules(), Registry(_calls, UserBricksOnly));
-        var fixPlan = PlanBuilder.Build("p1", causes, EverythingWrong(), Registry(_calls, UserBricksOnly));
-        Assert.All(fixPlan.Steps, s => Assert.Contains(s.BrickId, UserBricksOnly));
-        Assert.True(FixPlanValidator.Validate(fixPlan, registry).IsValid);
+        var userOnly = Registry(_calls, UserBricksOnly);
+        var causes = RuleEngine.Evaluate(EverythingWrong(), Rules(), userOnly);
+        var compiled = RecipeSelector.Select(BaselineRecipes(), causes, EverythingWrong(), Device(), Suspensions.None)
+            .Select((r, i) => RecipeCompiler.Compile(r, EverythingWrong(), userOnly, "p1-r" + i))
+            .OfType<CompiledRecipe>()
+            .ToList();
+        Assert.NotEmpty(compiled);
+        Assert.All(compiled, c =>
+        {
+            Assert.All(c.Plan.Steps, s => Assert.Contains(s.BrickId, UserBricksOnly));
+            Assert.True(FixPlanValidator.Validate(c.Plan, registry).IsValid);
+            Assert.Equal(c.Recipe.Id, c.Plan.RecipeId);
+        });
 
         // الاسم غير الصالح والعنصر الأساسي لا يدخلان الخطة.
-        Assert.DoesNotContain(fixPlan.Steps, s => s.Args.Values.Contains("bad;name"));
-        Assert.DoesNotContain(fixPlan.Steps, s => s.Args.Values.Contains("SecurityHealth"));
+        var steps = compiled.SelectMany(c => c.Plan.Steps).ToList();
+        Assert.DoesNotContain(steps, s => s.Args.Values.Contains("bad;name"));
+        Assert.DoesNotContain(steps, s => s.Args.Values.Contains("SecurityHealth"));
+        Assert.DoesNotContain(plan.Steps, s => s.Title.Contains("SecurityHealth", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -72,10 +90,10 @@ public class EngineDataSourceTests
         using var balanced = Create(EverythingWrong("Balanced"), Registry(_calls), _log, new FakeLauncher());
         using var saver = Create(EverythingWrong("PowerSaver"), Registry(_calls), _log, new FakeLauncher());
 
-        // سبب مصطنع يقترح خطة الطاقة رغم أن الخطة الحالية «متوازن»: لا خطوة.
-        Cause[] fakeCause = [new("x", "t", 1, Severity.Medium, NoEvidence, PowerOnly)];
-        var forced = PlanBuilder.Build("p2", fakeCause, EverythingWrong("Balanced"), Registry(_calls));
-        Assert.Empty(forced.Steps);
+        // سبب مصطنع بمعرّف قاعدة الطاقة رغم أن الخطة الحالية «متوازن»: الشرط المسبق يمنع الوصفة.
+        Cause[] fakeCause = [new("perf.power_saver", "t", 1, Severity.Medium, NoEvidence, PowerOnly)];
+        var forced = RecipeSelector.Select(BaselineRecipes(), fakeCause, EverythingWrong("Balanced"), Device(), Suspensions.None);
+        Assert.Empty(forced);
 
         var balancedPlan = await balanced.GetProposedPlanAsync(CancellationToken.None);
         var saverPlan = await saver.GetProposedPlanAsync(CancellationToken.None);
@@ -116,6 +134,7 @@ public class EngineDataSourceTests
         Assert.Equal(4, request.Plan.Steps.Count); // windows_temp + update_cache + جهازان من HKLM
         Assert.EndsWith(EngineDataSource.AdminPlanSuffix, request.Plan.Id, StringComparison.Ordinal);
         Assert.True(FixPlanValidator.Validate(request.Plan, Registry(_calls)).IsValid);
+        Assert.Null(request.Plan.RecipeId); // وصفتان في نافذة واحدة: لا معرّف واحد يصفهما
 
         // لبنات المدير لا تُنفَّذ محلياً أبداً؛ العادية نعم.
         Assert.DoesNotContain(_calls, c => c.EndsWith(PerformanceBrickIds.CleanSystemTemp, StringComparison.Ordinal));
@@ -123,8 +142,10 @@ public class EngineDataSourceTests
         Assert.Contains("apply:" + PerformanceBrickIds.CleanTemp, _calls);
         Assert.Contains("apply:" + PerformanceBrickIds.SetPowerPlan, _calls);
 
-        // نتائج المساعد تُسجَّل في السجل المحلي بمعرّف خطة المدير.
-        Assert.Equal(4, _log.Entries.Count(e => e.PlanId == request.Plan.Id && e.Outcome == AuditOutcome.Applied));
+        // نتائج المساعد تُسجَّل في السجل المحلي بمعرّف خطة كل وصفة + لاحقة المدير.
+        var adminEntries = _log.Entries.Where(e => e.PlanId.EndsWith(EngineDataSource.AdminPlanSuffix, StringComparison.Ordinal)).ToList();
+        Assert.Equal(4, adminEntries.Count(e => e.Outcome == AuditOutcome.Applied));
+        Assert.Equal(2, adminEntries.Select(e => e.PlanId).Distinct().Count());
         Assert.All(result.Steps, s => Assert.True(s.Succeeded));
         Assert.Contains(result.Steps, s => s.UndoNeedsAdmin);
     }
@@ -137,8 +158,8 @@ public class EngineDataSourceTests
 
         var result = await engine.ExecuteProposedPlanAsync(dryRun: false, CancellationToken.None);
 
-        var adminPlanId = Assert.Single(launcher.Requests).Plan.Id;
-        var adminEntries = _log.Entries.Where(e => e.PlanId == adminPlanId).ToList();
+        Assert.Single(launcher.Requests);
+        var adminEntries = _log.Entries.Where(e => e.PlanId.EndsWith(EngineDataSource.AdminPlanSuffix, StringComparison.Ordinal)).ToList();
         Assert.Equal(4, adminEntries.Count);
         Assert.All(adminEntries, e =>
         {

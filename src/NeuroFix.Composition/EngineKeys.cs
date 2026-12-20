@@ -1,5 +1,6 @@
 using NeuroFix.Core.Execution;
 using NeuroFix.Core.Fixes;
+using NeuroFix.Core.Recipes;
 using NeuroFix.Sections.Performance.Fixes;
 
 namespace NeuroFix.Composition;
@@ -50,6 +51,8 @@ public static class EngineKeys
     public const string ResultPartial = "Result_Engine_Partial";
     public const string ResultNone = "Result_Engine_None";
     public const string ResultAutoRolledBack = "Result_Engine_AutoRolledBack";
+    public const string ResultNeedsDecision = "Result_Engine_NeedsDecision";
+    public const string ResultRollbackNeedsAdmin = "Result_Engine_RollbackNeedsAdmin";
     public const string ResultSubtitle = "Result_Engine_Subtitle";
     public const string ResultDryTitle = "Result_Engine_DryTitle";
     public const string ResultDrySubtitle = "Result_Engine_DrySubtitle";
@@ -112,6 +115,15 @@ public static class EngineKeys
         FixErrorKeys.PlanTooManySteps,
         FixErrorKeys.PlanUnknownBrick,
         SuspensionKeys.SuspendedBrick,
+        RecipeKeys.PlanEmpty,
+        RecipeKeys.PlanMismatch,
+        RecipeKeys.DuplicatePlanId,
+        RecipeKeys.MetricUnknown,
+        RecipeKeys.DirectionMismatch,
+        RecipeKeys.ThresholdInvalid,
+        RecipeKeys.MetricFailed,
+        RecipeKeys.ExecutorError,
+        RecipeKeys.RollbackUnavailable,
         ElevationKeys.Cancelled,
         ElevationKeys.NoResponse,
         ElevationKeys.HelperMissing,

@@ -4,8 +4,11 @@ using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Diagnosis;
 using NeuroFix.Core.Execution;
 using NeuroFix.Core.Fixes;
+using NeuroFix.Core.Knowledge;
 using NeuroFix.Core.Measurement;
+using NeuroFix.Core.Recipes;
 using NeuroFix.Sections.Performance.Fixes;
+using NeuroFix.Sections.Performance.Metrics;
 using NeuroFix.Sections.Performance.Scanners;
 
 namespace NeuroFix.Composition.Tests;
@@ -84,10 +87,13 @@ public sealed class FakeSampler(string key, Direction direction, double value) :
 
     public Metric Metric { get; } = new(key, MetricKeys.UnitMb, direction);
 
+    /// <summary>القيمة بعد أول <see cref="BeforeAfter.Samples"/> قياسات (لمحاكاة تحسّن أو سوء)؛ null = ثابتة.</summary>
+    public double? After { get; init; }
+
     public Task<double> SampleAsync(CancellationToken ct)
     {
         Samples++;
-        return Task.FromResult(value);
+        return Task.FromResult(After is { } a && Samples > BeforeAfter.Samples ? a : value);
     }
 }
 
@@ -174,9 +180,53 @@ public static class TestEngine
                 "startup.item",
                 ("name", items[i].Name),
                 ("location", items[i].Location),
-                ("enabled", "true"));
+                ("enabled", "true"),
+                ("essential", EssentialStartup.IsEssential(items[i].Name) ? "true" : "false"));
         }
     }
+
+    /// <summary>دليل حجم مجلد مؤقت كما يكتبه TempSizeScanner.</summary>
+    public static Evidence Temp(string scope, long bytes) =>
+        Ev("temp.size:" + scope, "temp.size", ("scope", scope), ("bytes", bytes.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>جهاز اختبار ثابت (ويندوز 11، x64) بلا Canary.</summary>
+    public static DeviceContext Device(string? installId = null, bool consent = false) =>
+        new(26100, "x64", installId, consent && installId is not null);
+
+    /// <summary>الوصفات الخمس المضمّنة (Active) كما تُشحن مع التطبيق.</summary>
+    public static IReadOnlyList<Recipe> BaselineRecipes() => BaselinePack.Load().Recipes;
+
+    /// <summary>مقاييس العقد 2 الأربعة بقيم ثابتة (لا تلمس الجهاز).</summary>
+    public static IMetricSampler[] PerfSamplers(double value = 100) =>
+    [
+        new FakeSampler(PerformanceMetricKeys.TempUserMb, Direction.LowerIsBetter, value),
+        new FakeSampler(PerformanceMetricKeys.TempSystemMb, Direction.LowerIsBetter, value),
+        new FakeSampler(PerformanceMetricKeys.StartupEnabledCount, Direction.LowerIsBetter, value),
+        new FakeSampler(PerformanceMetricKeys.PowerSaverActive, Direction.LowerIsBetter, value),
+    ];
+
+    /// <summary>تبعيات المحرك كما في الإنتاج (وصفات الحزمة المضمّنة، والمقاييس، و<c>RecipeIdOf</c>) لكن بوهميات.</summary>
+    public static EngineDependencies Deps(
+        IReadOnlyList<Evidence> evidence,
+        IFixRegistry registry,
+        IAuditLog log,
+        IElevationLauncher launcher,
+        params IMetricSampler[] samplers) =>
+        new(
+            new FakeScanner(evidence),
+            Rules(),
+            registry,
+            log,
+            launcher,
+            [.. samplers, .. PerfSamplers()],
+            TimeProvider.System,
+            TimeSpan.Zero,
+            ArabicText())
+        {
+            RecipesProvider = BaselineRecipes,
+            DeviceProvider = () => Device(),
+            RecipeIdOf = p => p.RecipeId,
+        };
 
     public static EngineDataSource Create(
         IReadOnlyList<Evidence> evidence,
@@ -184,14 +234,5 @@ public static class TestEngine
         IAuditLog log,
         IElevationLauncher launcher,
         params IMetricSampler[] samplers) =>
-        new(new EngineDependencies(
-            new FakeScanner(evidence),
-            Rules(),
-            registry,
-            log,
-            launcher,
-            samplers,
-            TimeProvider.System,
-            TimeSpan.Zero,
-            ArabicText()));
+        new(Deps(evidence, registry, log, launcher, samplers));
 }

@@ -55,7 +55,8 @@ public sealed class MemoryConsent(bool enabled) : IConsentStore
 
 public sealed class FixedSuspensions(params string[] brickIds) : ISuspensionSource
 {
-    public Suspensions Current { get; init; } = new(brickIds, []);
+    /// <summary>قابلة للتغيير: لمحاكاة إيقاف يصل بين الفحص والتنفيذ.</summary>
+    public Suspensions Current { get; set; } = new(brickIds, []);
 }
 
 public sealed class KnowledgeWiringTests : IDisposable
@@ -80,7 +81,7 @@ public sealed class KnowledgeWiringTests : IDisposable
     private static List<Evidence> SaverAndDisk() => [SystemDisk(95), Power("PowerSaver")];
 
     private static EngineDependencies Deps(IReadOnlyList<Evidence> evidence, IFixRegistry registry, IAuditLog log, params IMetricSampler[] samplers) =>
-        new(new FakeScanner(evidence), Rules(), registry, log, new FakeLauncher(), samplers, TimeProvider.System, TimeSpan.Zero, ArabicText());
+        TestEngine.Deps(evidence, registry, log, new FakeLauncher(), samplers);
 
     private KnowledgeSync Sync(FakeCloudClient client, bool consent, IReadOnlyList<TrustedKey>? keys = null)
     {
@@ -124,11 +125,14 @@ public sealed class KnowledgeWiringTests : IDisposable
     [Fact]
     public async Task Suspended_brick_rejects_whole_plan_before_any_execution()
     {
-        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with { Suspensions = new FixedSuspensions(PerformanceBrickIds.SetPowerPlan) };
+        // الإيقاف يصل بعد الفحص (الخطة معروضة) وقبل التنفيذ.
+        var suspensions = new FixedSuspensions();
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with { Suspensions = suspensions };
         using var engine = new EngineDataSource(deps);
 
         var plan = await engine.GetProposedPlanAsync(CancellationToken.None);
         Assert.NotEmpty(plan.Steps);
+        suspensions.Current = new Suspensions([PerformanceBrickIds.SetPowerPlan], []);
 
         var result = await engine.ExecuteProposedPlanAsync(dryRun: false, CancellationToken.None);
 
@@ -146,15 +150,14 @@ public sealed class KnowledgeWiringTests : IDisposable
     [Fact]
     public async Task Suspended_recipe_rejects_whole_plan_before_any_execution()
     {
-        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with
-        {
-            Suspensions = new FixedSuspensions { Current = new Suspensions([], ["recipe.slow_boot"]) },
-            RecipeIdOf = _ => "recipe.slow_boot",
-        };
+        // RecipeIdOf الإنتاجي (p => p.RecipeId): الخطة تحمل معرّف وصفتها الحقيقي.
+        var suspensions = new FixedSuspensions();
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with { Suspensions = suspensions };
         using var engine = new EngineDataSource(deps);
 
         var plan = await engine.GetProposedPlanAsync(CancellationToken.None);
         Assert.NotEmpty(plan.Steps);
+        suspensions.Current = new Suspensions([], ["recipe.perf.power_plan_balanced"]);
 
         var result = await engine.ExecuteProposedPlanAsync(dryRun: false, CancellationToken.None);
 
@@ -173,8 +176,7 @@ public sealed class KnowledgeWiringTests : IDisposable
     {
         var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with
         {
-            Suspensions = new FixedSuspensions { Current = new Suspensions([], ["recipe.other"]) },
-            RecipeIdOf = _ => "recipe.slow_boot",
+            Suspensions = new FixedSuspensions { Current = new Suspensions([], ["recipe.perf.other"]) },
         };
         using var engine = new EngineDataSource(deps);
 
@@ -200,6 +202,38 @@ public sealed class KnowledgeWiringTests : IDisposable
         Assert.Contains(PerformanceBrickIds.SetPowerPlan, report.BrickIds);
         Assert.Single(report.Comparisons);
         Assert.True(report.Applied > 0);
+        Assert.Equal("recipe.perf.power_plan_balanced", report.RecipeId);
+        Assert.Equal(1, report.RecipeVersion);
+        Assert.Equal("power.saver_active", report.Comparisons[0].Metric.Key);
+    }
+
+    [Fact]
+    public async Task Suspension_known_at_scan_excludes_recipe_from_plan()
+    {
+        var deps = Deps(SaverAndDisk(), Registry(_calls), _log) with
+        {
+            Suspensions = new FixedSuspensions { Current = new Suspensions([], ["recipe.perf.power_plan_balanced"]) },
+        };
+        using var engine = new EngineDataSource(deps);
+
+        var plan = await engine.GetProposedPlanAsync(CancellationToken.None);
+
+        Assert.Empty(plan.Steps);
+    }
+
+    [Fact]
+    public async Task Telemetry_carries_recipe_id_and_version_not_bricks()
+    {
+        var client = new FakeCloudClient(_dir);
+        using var sync = Sync(client, consent: true);
+        var report = Report() with { RecipeId = "recipe.perf.power_plan_balanced", RecipeVersion = 1 };
+
+        Assert.True(await sync.ReportAsync(report, CancellationToken.None));
+
+        var e = Assert.Single(client.Sent);
+        Assert.Equal("recipe.perf.power_plan_balanced", e.RecipeId);
+        Assert.Equal(1, e.RecipeVersion);
+        Assert.Empty(e.BrickIds);
     }
 
     [Fact]
