@@ -50,10 +50,22 @@ public static class LabSafetyGuard
         return map;
     }
 
-    /// <summary>يتأكد أن اسم الصورة المطلوب يطابق صورة الجهاز الفعلية (windows-2022 ↔ win22).</summary>
-    public static bool ImageMatches(string image, string? imageOs) =>
-        imageOs is not null
-        && (image, imageOs) is ("windows-2022", "win22") or ("windows-2025", "win25");
+    /// <summary>
+    /// يتأكد أن اسم الصورة المطلوب يطابق صورة الجهاز الفعلية: windows-2022 ↔ <c>win22</c>، وwindows-2025 ↔ <c>win25</c>
+    /// (أو متغيراتها مثل <c>win25-vs2026</c>).
+    /// </summary>
+    public static bool ImageMatches(string image, string? imageOs)
+    {
+        var expected = image switch
+        {
+            "windows-2022" => "win22",
+            "windows-2025" => "win25",
+            _ => null,
+        };
+        return expected is not null && imageOs is not null
+            && (string.Equals(imageOs, expected, StringComparison.Ordinal)
+                || imageOs.StartsWith(expected + "-", StringComparison.Ordinal));
+    }
 
     private static bool Is(IReadOnlyDictionary<string, string?> env, string name, string expected) =>
         env.TryGetValue(name, out var value) && string.Equals(value, expected, StringComparison.Ordinal);

@@ -50,7 +50,8 @@ internal static class Program
         if (image is null || output is null || !LabResultWriter.ImageShape().IsMatch(image)
             || !LabSafetyGuard.ImageMatches(image, env.GetValueOrDefault("ImageOS")))
         {
-            Console.Error.WriteLine("وسائط خاطئة: --image يجب أن يكون windows-2022 أو windows-2025 ومطابقاً لصورة الجهاز، و--out إلزامي.");
+            Console.Error.WriteLine("وسائط خاطئة: --image يجب أن يكون windows-2022 أو windows-2025 ومطابقاً لصورة الجهاز (ImageOS="
+                + env.GetValueOrDefault("ImageOS") + ")، و--out إلزامي.");
             return ExitBadArguments;
         }
 
