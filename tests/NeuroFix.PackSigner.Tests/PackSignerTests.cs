@@ -35,7 +35,8 @@ public sealed class PackSignerTests : IDisposable
     private int Sign(string pack, string sig, string password)
     {
         var run = new CliRun(new FakePasswordPrompt(password));
-        return run.Run("sign", "--pack", pack, "--key", PrivatePath, "--out", sig);
+        // الحزمة التجريبية بلا وصفات، فيلزم السماح الصريح (انظر PackSignerRecipesTests).
+        return run.Run("sign", "--pack", pack, "--key", PrivatePath, "--out", sig, Cli.AllowEmptyRecipesFlag);
     }
 
     private static int VerifyCli(string pack, string sig, string pub) =>
@@ -303,7 +304,7 @@ public sealed class PackSignerTests : IDisposable
         string plainPath = _dir.File("plain.pem");
         File.WriteAllText(plainPath, plain.ExportPkcs8PrivateKeyPem());
         var run1 = new CliRun(new FakePasswordPrompt(Packs.Password));
-        Assert.Equal(Cli.ExitFailure, run1.Run("sign", "--pack", pack, "--key", plainPath, "--out", sig));
+        Assert.Equal(Cli.ExitFailure, run1.Run("sign", "--pack", pack, "--key", plainPath, "--out", sig, Cli.AllowEmptyRecipesFlag));
         Assert.Contains(Messages.KeyNotEncrypted, run1.Err.ToString(), StringComparison.Ordinal);
 
         using var p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
@@ -311,7 +312,7 @@ public sealed class PackSignerTests : IDisposable
         File.WriteAllText(p384Path, p384.ExportEncryptedPkcs8PrivateKeyPem(Packs.Password,
             new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 1000)));
         var run2 = new CliRun(new FakePasswordPrompt(Packs.Password));
-        Assert.Equal(Cli.ExitFailure, run2.Run("sign", "--pack", pack, "--key", p384Path, "--out", sig));
+        Assert.Equal(Cli.ExitFailure, run2.Run("sign", "--pack", pack, "--key", p384Path, "--out", sig, Cli.AllowEmptyRecipesFlag));
         Assert.Contains(Messages.NotP256, run2.Err.ToString(), StringComparison.Ordinal);
 
         Assert.False(File.Exists(sig));

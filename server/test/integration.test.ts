@@ -92,7 +92,11 @@ describe("pack.sig contract 1", () => {
   });
 
   it("pack_upload_requires_exact_sig_shape_and_lowercase_keyid", async () => {
-    const s = await makeSigner();
+    // سبب التذبذب السابق: keyId عشوائي من 8 خانات hex؛ إن خرجت كلها أرقاماً (احتمال ≈ 2.3%)
+    // صار toUpperCase() مطابقاً للأصل فقُبل «المتغيّر» بـ 201 بدل 400. نضمن حرفاً واحداً على الأقل.
+    let s = await makeSigner();
+    while (!/[a-f]/.test(s.keyId)) s = await makeSigner();
+    expect(s.keyId.toUpperCase()).not.toBe(s.keyId);
     const text = packText(300);
     const good = JSON.parse(await s.sign(text)) as { keyId: string; alg: string; sig: string };
     const variants = [

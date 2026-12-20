@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using NeuroFix.Cloud;
+using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Diagnosis;
 using NeuroFix.Core.Knowledge;
 using NeuroFix.Core.Measurement;
@@ -25,7 +26,14 @@ public sealed record PlanReport(
     IReadOnlyList<string> BrickIds,
     IReadOnlyList<Comparison> Comparisons,
     int Applied,
-    bool AutoRolledBack);
+    bool AutoRolledBack)
+{
+    /// <summary>معرّف الوصفة التي أنتجت الخطة (null = لا وصفة).</summary>
+    public string? RecipeId { get; init; }
+
+    /// <summary>إصدار الوصفة (مع <see cref="RecipeId"/> فقط).</summary>
+    public int? RecipeVersion { get; init; }
+}
 
 /// <summary>
 /// يربط المعرفة الموقّعة والسحابة بالمحرك (Task F):
@@ -87,6 +95,12 @@ public sealed class KnowledgeSync : ISuspensionSource, IDisposable
 
     /// <summary>قواعد التشخيص الفعّالة الآن.</summary>
     public IReadOnlyList<DiagnosisRule> Rules => _store.Current.Rules;
+
+    /// <summary>الوصفات الفعّالة الآن (من الحزمة الموقّعة أو المضمّنة).</summary>
+    public IReadOnlyList<Recipe> Recipes => _store.Current.Recipes;
+
+    /// <summary>هوية التثبيت إن سُجّل الجهاز (لا تُنشأ إلا بموافقة القياس)، وإلا null.</summary>
+    public string? InstallId => _identity?.Load()?.InstallId;
 
     /// <summary>إصدار الحزمة الفعّالة.</summary>
     public int PackVersion => _store.Current.Version;
@@ -223,7 +237,10 @@ public sealed class KnowledgeSync : ISuspensionSource, IDisposable
         var signature = report.CauseIds.Count == 0
             ? "none"
             : string.Join('+', report.CauseIds.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(MaxCauseIdsInSignature));
-        var bricks = report.BrickIds.Distinct(StringComparer.Ordinal).Take(TelemetrySanitizer.MaxBricks).ToList();
+        // العقد: الحدث يحمل إما معرّف وصفة وإصدارها، وإما قائمة لبنات — لا الاثنين.
+        var bricks = report.RecipeId is not null
+            ? new List<string>()
+            : report.BrickIds.Distinct(StringComparer.Ordinal).Take(TelemetrySanitizer.MaxBricks).ToList();
         var id = installId ?? "00000000-0000-0000-0000-000000000000";
         var now = _time.GetUtcNow();
         var events = new List<TelemetryEvent>(report.Comparisons.Count);
@@ -237,9 +254,9 @@ public sealed class KnowledgeSync : ISuspensionSource, IDisposable
                 arch,
                 HardwareClass.Unknown,
                 signature,
-                recipeId: null,
+                report.RecipeId,
                 bricks,
-                recipeVersion: null,
+                report.RecipeId is null ? null : report.RecipeVersion,
                 c.Metric.Key,
                 c.Before,
                 c.After,

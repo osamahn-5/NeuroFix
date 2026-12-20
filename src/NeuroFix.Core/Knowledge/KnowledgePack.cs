@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
+using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Diagnosis;
 
 namespace NeuroFix.Core.Knowledge;
@@ -14,7 +14,7 @@ public sealed record KnowledgePack(
     DateTimeOffset CreatedAt,
     string MinAppVersion,
     IReadOnlyList<DiagnosisRule> Rules,
-    IReadOnlyList<JsonElement> Recipes,
+    IReadOnlyList<Recipe> Recipes,
     Suspensions Suspended,
     string? Notes);
 

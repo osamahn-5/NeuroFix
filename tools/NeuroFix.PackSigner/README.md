@@ -19,6 +19,15 @@ dotnet run --project tools/NeuroFix.PackSigner -- keygen --out C:\NeuroFixKeys
 - ستُطلب كلمة مرور مرتين (12 حرفاً على الأقل). لن تظهر الحروف أثناء الكتابة، وهذا طبيعي.
 - ستطبع الأداة سطراً يبدأ بـ `new TrustedKey(...)`: أعطه للمنسّق أو الصقه في `TrustedKeys.cs`. هذا السطر يحتوي المفتاح **العام** فقط، فلا خطر في نشره.
 
+### 1.5) تحديث الوصفات من لوحة المطوّر
+نزّل `export.json` من صفحة «الوصفات» في اللوحة (زر «تصدير للحزمة»)، ثم:
+```
+dotnet run --project tools/NeuroFix.PackSigner -- recipes --pack pack.json --from export.json
+```
+- يستبدل كل وصفات الحزمة بالوصفات المعتمدة والمنشورة في الملف، ويضيف الوصفات الموقوفة إلى قائمة الإيقاف (بلا تكرار).
+- يفحص كل وصفة بالمحلّل نفسه الذي يستخدمه التطبيق؛ أي وصفة غير صالحة = لا يُكتب أي شيء.
+- لا يغيّر رقم الإصدار: بعده نفّذ `bump` ثم `sign` ثم الرفع.
+
 ### 2) رفع رقم الإصدار بعد أي تعديل على الحزمة
 ```
 dotnet run --project tools/NeuroFix.PackSigner -- bump --pack pack.json
@@ -30,6 +39,7 @@ dotnet run --project tools/NeuroFix.PackSigner -- bump --pack pack.json
 dotnet run --project tools/NeuroFix.PackSigner -- sign --pack pack.json --key C:\NeuroFixKeys\private.key.pem --out pack.sig
 ```
 تتحقق الأداة أولاً من أن الحزمة سليمة، ثم توقّعها، ثم تتحقق من التوقيع بنفسها قبل حفظه.
+ترفض الأداة توقيع حزمة **بلا وصفات** (لأنها تعني ألا تُنفَّذ أي إصلاحات على الأجهزة) إلا إذا أضفت الخيار `--allow-empty-recipes` عن قصد.
 
 ### 4) التحقق (اختياري، للاطمئنان)
 ```

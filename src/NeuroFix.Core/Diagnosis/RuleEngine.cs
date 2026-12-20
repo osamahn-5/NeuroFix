@@ -1,5 +1,5 @@
-using System.Globalization;
 using NeuroFix.Core.Contracts;
+using NeuroFix.Core.Recipes;
 
 namespace NeuroFix.Core.Diagnosis;
 
@@ -88,48 +88,6 @@ public static class RuleEngine
         return new Cause(rule.Id, rule.TitleKey, confidence, rule.Impact, evidenceIds.AsReadOnly(), bricks);
     }
 
-    private static bool Matches(Condition c, Evidence e)
-    {
-        if (e.Data is null || !e.Data.TryGetValue(c.Field, out var actual) || actual is null)
-        {
-            return false;
-        }
-
-        if (c.Op == Op.Exists)
-        {
-            return true;
-        }
-
-        if (c.Value is null)
-        {
-            return false;
-        }
-
-        if (c.Op == Op.Eq)
-        {
-            if (TryNumber(actual, out var a) && TryNumber(c.Value, out var b))
-            {
-                return a == b;
-            }
-
-            return string.Equals(actual.Trim(), c.Value.Trim(), StringComparison.OrdinalIgnoreCase);
-        }
-
-        if (!TryNumber(actual, out var left) || !TryNumber(c.Value, out var right))
-        {
-            return false;
-        }
-
-        return c.Op switch
-        {
-            Op.Gt => left > right,
-            Op.Gte => left >= right,
-            Op.Lt => left < right,
-            Op.Lte => left <= right,
-            _ => false,
-        };
-    }
-
-    private static bool TryNumber(string s, out double value) =>
-        double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+    // المقارنة نفسها مشتركة مع الوصفات (ConditionMatcher) حتى لا تختلف الدلالة بينهما أبداً.
+    private static bool Matches(Condition c, Evidence e) => ConditionMatcher.Matches(c.Field, c.Op, c.Value, e);
 }

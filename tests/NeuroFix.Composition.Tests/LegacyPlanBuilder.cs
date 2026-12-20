@@ -3,14 +3,16 @@ using NeuroFix.Core.Fixes;
 using NeuroFix.Sections.Performance.Fixes;
 using NeuroFix.Sections.Performance.Scanners;
 
-namespace NeuroFix.Composition;
+namespace NeuroFix.Composition.Tests;
 
 /// <summary>
+/// ⚠ نسخة مجمّدة من PlanBuilder القديم (م1–م2)، للاختبار فقط: مرجع اختبار التكافؤ
+/// <c>Recipe_path_matches_legacy_plan_for_same_evidence</c>. الإنتاج لا يبني خططاً إلا من الوصفات.
 /// يبني خطة إصلاح بمعاملات محددة من الأسباب والأدلة. لا يضيف إلا لبنات مسجّلة اقترحتها الأسباب،
 /// وكل خطوة تُفحص بـ <see cref="FixParameterValidator"/> قبل إضافتها (خطوة غير صالحة تُهمل وحدها).
 /// تنبيه: بيانات الأدلة (أسماء عناصر الإقلاع مثلاً) غير موثوقة؛ تُستخدم كقيم معاملات بعد الفحص فقط.
 /// </summary>
-public static class PlanBuilder
+public static class LegacyPlanBuilder
 {
     public const string ReasonKey = "engine.performance";
 

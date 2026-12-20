@@ -4,3 +4,4 @@ tests/fixtures/pack-contract/** -text
 # الوصفات تُبصم بـ SHA-256 على بايتاتها (العقد 3)، فلا تحويل لنهايات الأسطر.
 lab/recipes/** -text
 tests/fixtures/recipes/** -text
+tests/fixtures/recipe-fingerprint/** -text

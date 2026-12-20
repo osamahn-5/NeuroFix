@@ -61,7 +61,348 @@
       "suggestedBrickIds": [ "perf.clean_temp" ]
     }
   ],
-  "recipes": [],
+  "recipes": [
+    {
+      "id": "recipe.perf.clean_system_temp",
+      "version": 1,
+      "problemIds": [
+        "perf.disk_full",
+        "perf.temp_large"
+      ],
+      "titleAr": "تنظيف ملفات النظام المؤقتة وذاكرة التحديثات",
+      "explanationAr": "يحتفظ ويندوز بملفات مؤقتة في مجلد النظام وبملفات تحديثات نُزّلت سابقاً. تحذف هذه الوصفة ما لم يعد مستخدماً منها لتحرير مساحة على القرص، وتحتاج صلاحيات المدير.",
+      "risksAr": "لا يمكن استرجاع الملفات المحذوفة. قد يعيد ويندوز تنزيل بعض ملفات التحديث إن احتاجها لاحقاً. تُتخطّى الملفات المفتوحة حالياً.",
+      "preconditions": [
+        {
+          "evidenceKind": "temp.size",
+          "where": [
+            {
+              "field": "scope",
+              "op": "Eq",
+              "value": "windows_temp"
+            },
+            {
+              "field": "bytes",
+              "op": "Gte",
+              "value": "104857600"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "brickId": "perf.clean_system_temp",
+          "args": {
+            "scope": "windows_temp"
+          }
+        },
+        {
+          "brickId": "perf.clean_system_temp",
+          "args": {
+            "scope": "update_cache"
+          }
+        }
+      ],
+      "verify": {
+        "metric": "temp.system_mb",
+        "direction": "LowerIsBetter",
+        "threshold": 0.1
+      },
+      "rollbackPolicy": "none",
+      "applicability": {
+        "minWindowsBuild": 19045,
+        "maxWindowsBuild": null,
+        "arch": [
+          "x64"
+        ],
+        "excludeBuilds": []
+      },
+      "provenance": {
+        "sources": [
+          {
+            "kind": "internal",
+            "ref": "م1: لبنة مراجعة أمنياً",
+            "url": null
+          }
+        ],
+        "evidenceScore": null
+      },
+      "status": "Active"
+    },
+    {
+      "id": "recipe.perf.clean_user_temp",
+      "version": 1,
+      "problemIds": [
+        "perf.disk_full",
+        "perf.temp_large"
+      ],
+      "titleAr": "تنظيف الملفات المؤقتة للمستخدم",
+      "explanationAr": "تتراكم في مجلد الملفات المؤقتة الخاص بحسابك ملفات تتركها البرامج بعد انتهاء عملها. تحذف هذه الوصفة ما لا يستخدمه أي برنامج حالياً لتحرير مساحة على القرص.",
+      "risksAr": "لا يمكن استرجاع الملفات المحذوفة، لكنها ملفات مؤقتة لا تحتاجها البرامج. تُتخطّى الملفات المفتوحة حالياً.",
+      "preconditions": [
+        {
+          "evidenceKind": "temp.size",
+          "where": [
+            {
+              "field": "scope",
+              "op": "Eq",
+              "value": "user_temp"
+            },
+            {
+              "field": "bytes",
+              "op": "Gte",
+              "value": "104857600"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "brickId": "perf.clean_temp",
+          "args": {
+            "scope": "user"
+          }
+        }
+      ],
+      "verify": {
+        "metric": "temp.user_mb",
+        "direction": "LowerIsBetter",
+        "threshold": 0.1
+      },
+      "rollbackPolicy": "none",
+      "applicability": {
+        "minWindowsBuild": 19045,
+        "maxWindowsBuild": null,
+        "arch": [
+          "x64"
+        ],
+        "excludeBuilds": []
+      },
+      "provenance": {
+        "sources": [
+          {
+            "kind": "internal",
+            "ref": "م1: لبنة مراجعة أمنياً",
+            "url": null
+          }
+        ],
+        "evidenceScore": null
+      },
+      "status": "Active"
+    },
+    {
+      "id": "recipe.perf.disable_startup_machine",
+      "version": 1,
+      "problemIds": [
+        "perf.startup_heavy"
+      ],
+      "titleAr": "إيقاف برامج الإقلاع غير الأساسية لكل المستخدمين",
+      "explanationAr": "بعض البرامج مسجّلة لتبدأ تلقائياً لجميع مستخدمي الجهاز. توقف هذه الوصفة تشغيلها التلقائي فقط دون حذفها، وتحتاج صلاحيات المدير.",
+      "risksAr": "قد لا تعمل بعض الإشعارات أو المزامنة التلقائية لهذه البرامج حتى تُفتح يدوياً، والتغيير يشمل كل حسابات الجهاز. يمكن التراجع عن الإيقاف في أي وقت.",
+      "preconditions": [],
+      "steps": [
+        {
+          "brickId": "perf.disable_startup_machine",
+          "forEach": {
+            "evidenceKind": "startup.item",
+            "where": [
+              {
+                "field": "enabled",
+                "op": "Eq",
+                "value": "true"
+              },
+              {
+                "field": "essential",
+                "op": "Eq",
+                "value": "false"
+              },
+              {
+                "field": "location",
+                "op": "Eq",
+                "value": "HKLM_Run"
+              }
+            ],
+            "max": 10
+          },
+          "args": {
+            "name": "{{item.name}}"
+          }
+        }
+      ],
+      "verify": {
+        "metric": "startup.enabled_count",
+        "direction": "LowerIsBetter",
+        "threshold": 0.1
+      },
+      "rollbackPolicy": "auto",
+      "applicability": {
+        "minWindowsBuild": 19045,
+        "maxWindowsBuild": null,
+        "arch": [
+          "x64"
+        ],
+        "excludeBuilds": []
+      },
+      "provenance": {
+        "sources": [
+          {
+            "kind": "internal",
+            "ref": "م1: لبنة مراجعة أمنياً",
+            "url": null
+          }
+        ],
+        "evidenceScore": null
+      },
+      "status": "Active"
+    },
+    {
+      "id": "recipe.perf.disable_startup_user",
+      "version": 1,
+      "problemIds": [
+        "perf.startup_heavy"
+      ],
+      "titleAr": "إيقاف برامج الإقلاع غير الأساسية للمستخدم",
+      "explanationAr": "تبدأ بعض البرامج تلقائياً مع تشغيل الجهاز فتبطئ الإقلاع. توقف هذه الوصفة تشغيلها التلقائي فقط دون حذفها، ويمكنك تشغيلها يدوياً متى شئت.",
+      "risksAr": "قد لا تعمل بعض الإشعارات أو المزامنة التلقائية لهذه البرامج حتى تفتحها بنفسك. يمكن التراجع عن الإيقاف في أي وقت.",
+      "preconditions": [],
+      "steps": [
+        {
+          "brickId": "perf.disable_startup",
+          "forEach": {
+            "evidenceKind": "startup.item",
+            "where": [
+              {
+                "field": "enabled",
+                "op": "Eq",
+                "value": "true"
+              },
+              {
+                "field": "essential",
+                "op": "Eq",
+                "value": "false"
+              },
+              {
+                "field": "location",
+                "op": "Eq",
+                "value": "HKCU_Run"
+              }
+            ],
+            "max": 10
+          },
+          "args": {
+            "name": "{{item.name}}"
+          }
+        },
+        {
+          "brickId": "perf.disable_startup",
+          "forEach": {
+            "evidenceKind": "startup.item",
+            "where": [
+              {
+                "field": "enabled",
+                "op": "Eq",
+                "value": "true"
+              },
+              {
+                "field": "essential",
+                "op": "Eq",
+                "value": "false"
+              },
+              {
+                "field": "location",
+                "op": "Eq",
+                "value": "StartupFolder"
+              }
+            ],
+            "max": 10
+          },
+          "args": {
+            "name": "{{item.name}}"
+          }
+        }
+      ],
+      "verify": {
+        "metric": "startup.enabled_count",
+        "direction": "LowerIsBetter",
+        "threshold": 0.1
+      },
+      "rollbackPolicy": "auto",
+      "applicability": {
+        "minWindowsBuild": 19045,
+        "maxWindowsBuild": null,
+        "arch": [
+          "x64"
+        ],
+        "excludeBuilds": []
+      },
+      "provenance": {
+        "sources": [
+          {
+            "kind": "internal",
+            "ref": "م1: لبنة مراجعة أمنياً",
+            "url": null
+          }
+        ],
+        "evidenceScore": null
+      },
+      "status": "Active"
+    },
+    {
+      "id": "recipe.perf.power_plan_balanced",
+      "version": 1,
+      "problemIds": [
+        "perf.power_saver"
+      ],
+      "titleAr": "التبديل إلى خطة الطاقة المتوازنة",
+      "explanationAr": "خطة «توفير الطاقة» تخفض أداء المعالج لإطالة عمر البطارية. تعيد هذه الوصفة الجهاز إلى الخطة المتوازنة التي توفّق بين الأداء واستهلاك الطاقة.",
+      "risksAr": "قد يقل عمر البطارية قليلاً في الأجهزة المحمولة. يمكن التراجع وإعادة الخطة السابقة في أي وقت.",
+      "preconditions": [
+        {
+          "evidenceKind": "power.plan",
+          "where": [
+            {
+              "field": "scheme",
+              "op": "Eq",
+              "value": "PowerSaver"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "brickId": "perf.set_power_plan",
+          "args": {
+            "scheme": "balanced"
+          }
+        }
+      ],
+      "verify": {
+        "metric": "power.saver_active",
+        "direction": "LowerIsBetter",
+        "threshold": 0.1
+      },
+      "rollbackPolicy": "auto",
+      "applicability": {
+        "minWindowsBuild": 19045,
+        "maxWindowsBuild": null,
+        "arch": [
+          "x64"
+        ],
+        "excludeBuilds": []
+      },
+      "provenance": {
+        "sources": [
+          {
+            "kind": "internal",
+            "ref": "م1: لبنة مراجعة أمنياً",
+            "url": null
+          }
+        ],
+        "evidenceScore": null
+      },
+      "status": "Active"
+    }
+  ],
   "suspended": { "brickIds": [], "recipeIds": [] },
-  "notes": "الحزمة المضمّنة في التطبيق: قواعد قسم الأداء من المرحلة الأولى."
+  "notes": "الحزمة المضمّنة في التطبيق: قواعد قسم الأداء ووصفاته الخمس من المرحلة الأولى (منشورة)."
 }

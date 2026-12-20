@@ -8,9 +8,11 @@ using NeuroFix.Cloud;
 using NeuroFix.Core.Fixes;
 using NeuroFix.Core.Knowledge;
 using NeuroFix.Core.Measurement;
+using NeuroFix.Core.Recipes;
 using NeuroFix.Data;
 using NeuroFix.Presentation;
 using NeuroFix.Sections.Performance.Fixes;
+using NeuroFix.Sections.Performance.Metrics;
 using NeuroFix.Sections.Performance.Scanners;
 
 namespace NeuroFix.Composition;
@@ -35,10 +37,18 @@ public sealed record EngineDependencies(
     public ISuspensionSource? Suspensions { get; init; }
 
     /// <summary>
-    /// معرّف الوصفة التي أنتجت الخطة (null = خطة من التشخيص لا من وصفة). وصفة موقوفة في
-    /// <see cref="Suspensions"/> ترفض الخطة كاملة تماماً كاللبنة الموقوفة.
+    /// معرّف الوصفة التي أنتجت الخطة. وصفة موقوفة في <see cref="Suspensions"/> ترفض الخطة كاملة
+    /// تماماً كاللبنة الموقوفة. الافتراضي (null) = <c>p =&gt; p.RecipeId</c>.
     /// </summary>
     public Func<FixPlan, string?>? RecipeIdOf { get; init; }
+
+    /// <summary>
+    /// الوصفات الحية (حزمة المعرفة). لا وصفات = لا إصلاحات (الجهاز لا ينفّذ إلا عبر وصفة).
+    /// </summary>
+    public Func<IReadOnlyList<Recipe>>? RecipesProvider { get; init; }
+
+    /// <summary>سياق الجهاز (البناء، والمعمارية، وهوية التثبيت والموافقة لـ Canary). الافتراضي: من النظام بلا Canary.</summary>
+    public Func<DeviceContext>? DeviceProvider { get; init; }
 
     /// <summary>يُستدعى بعد كل خطة منفّذة فعلاً (للقياس المجهول بموافقة). لا يُستدعى للتجربة الجافة.</summary>
     public Action<PlanReport>? OnPlanFinished { get; init; }
@@ -59,7 +69,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
     private const int LogLimit = 200;
     private const int ChangesShown = 3;
     private const int MaxArgsJsonLength = 4096;
-    private const int MaxSnapshotLength = 16 * 1024;
+    private const int MaxRememberedBatches = 20;
     private const int MaxNameDisplayLength = 100;
     private const double BytesPerMb = 1024d * 1024d;
     private const string NotMeasured = "—";
@@ -68,6 +78,8 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
     private readonly EngineText _text;
     private readonly IFixRegistry _localRegistry;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Dictionary<string, IReadOnlyList<string>> _batches = new(StringComparer.Ordinal);
+    private readonly Queue<string> _batchOrder = new();
     private volatile ScanState? _scan;
 
     public EngineDataSource(EngineDependencies deps)
@@ -99,12 +111,17 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
             new FixRegistry(PerformanceFixCatalog.CreateAll()),
             new SqliteAuditLog(Path.Combine(dataDir, "neurofix.db")),
             new UacElevationLauncher(),
-            [new FreeDiskSampler(), new UsedMemorySampler()],
+            [new FreeDiskSampler(), new UsedMemorySampler(), .. PerformanceMetrics.CreateAll()],
             TimeProvider.System,
             TimeSpan.FromSeconds(1),
             new EngineText(lookup))
         {
             RulesProvider = () => sync.Rules,
+            RecipesProvider = () => sync.Recipes,
+
+            // Canary فقط بموافقة المشاركة وهوية تثبيت (CanaryGate داخل RecipeSelector).
+            DeviceProvider = () => DeviceContexts.Current(sync.InstallId, consent.TelemetryEnabled),
+            RecipeIdOf = p => p.RecipeId,
             Suspensions = sync,
             OnPlanFinished = report => _ = sync.ReportAsync(report, CancellationToken.None),
             Owned = sync,
@@ -185,14 +202,14 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
                 return DryRunResult(scan);
             }
 
-            // قائمة الإيقاف (الحالية لحظة التنفيذ) قبل أي خطوة: لبنة موقوفة واحدة = رفض الخطة كاملة.
-            if (IsSuspended(plan))
+            // قائمة الإيقاف (الحالية لحظة التنفيذ) قبل أي خطوة: لبنة أو وصفة موقوفة واحدة = رفض الخطة كاملة.
+            if (scan.Batch.Any(c => IsSuspended(c.Plan)))
             {
                 _scan = null;
-                return await RejectSuspendedAsync(plan).ConfigureAwait(false);
+                return await RejectSuspendedAsync(scan).ConfigureAwait(false);
             }
 
-            var result = await RunPlanAsync(plan, scan, ct).ConfigureAwait(false);
+            var result = await RunBatchAsync(scan, ct).ConfigureAwait(false);
 
             // الجهاز تغيّر: الفحص التالي يجب أن يكون جديداً (وخطة جديدة بمعرّف جديد).
             _scan = null;
@@ -241,10 +258,25 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            // معرّف دفعة (صفحة النتيجة) = كل خطط وصفاتها؛ وإلا معرّف خطة وصفة واحدة (صفحة السجل).
+            var planIds = _batches.TryGetValue(planId, out var ids) ? ids : [planId];
             var executor = new PlanExecutor(_localRegistry, _deps.AuditLog, _deps.Time);
-            var result = await executor.RollbackAsync(planId, ct).ConfigureAwait(false);
+            var ok = true;
+            var any = false;
+            foreach (var id in planIds)
+            {
+                var result = await executor.RollbackAsync(id, ct).ConfigureAwait(false);
+                if (string.Equals(result.RejectKey, ExecutionKeys.NothingToRollback, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                any = true;
+                ok &= result.Succeeded;
+            }
+
             _scan = null;
-            return result.Succeeded;
+            return any && ok;
         }
         finally
         {
@@ -285,16 +317,49 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         var rules = _deps.RulesProvider?.Invoke() ?? _deps.Rules;
         var causes = RuleEngine.Evaluate(evidence, rules, _deps.Registry);
         var health = HealthCalculator.Compute(causes);
-        var plan = PlanBuilder.Build("p" + Guid.NewGuid().ToString("N"), causes, evidence, _deps.Registry);
+        var batchId = "p" + Guid.NewGuid().ToString("N");
+        var batch = BuildBatch(batchId, causes, evidence);
+        var plan = new FixPlan(batchId, batch.SelectMany(c => c.Plan.Steps).ToList().AsReadOnly(), RecipeKeys.PlanReason);
+        return new ScanState(_deps.Time.GetLocalNow(), evidence, causes, health, plan, batch);
+    }
 
-        // الإيقاف يُفحص قبل المدقق: خطة فيها لبنة موقوفة تبقى معروضة لكنها تُرفض كاملة عند التنفيذ.
-        if (plan.Steps.Count > 0 && !IsSuspended(plan) && !FixPlanValidator.Validate(plan, _deps.Registry).IsValid)
+    /// <summary>
+    /// المختار ← المحوِّل: لا تُقترح خطوة إلا من وصفة حالتها تسمح (Active، أو Approved داخل Canary)،
+    /// غير موقوفة، ومنطبقة على الجهاز، وشروطها المسبقة متحققة. كل خطة وصفة تُفحص بالمدقق.
+    /// </summary>
+    private List<CompiledRecipe> BuildBatch(string batchId, IReadOnlyList<Cause> causes, IReadOnlyList<Evidence> evidence)
+    {
+        var batch = new List<CompiledRecipe>();
+        var recipes = _deps.RecipesProvider?.Invoke() ?? [];
+        if (recipes.Count == 0)
         {
-            // لا يُفترض أن يحدث (كل خطوة فُحصت عند البناء)، لكن أي شك = لا خطة.
-            plan = plan with { Steps = [] };
+            return batch;
         }
 
-        return new ScanState(_deps.Time.GetLocalNow(), evidence, causes, health, plan);
+        var device = _deps.DeviceProvider?.Invoke() ?? DeviceContexts.Current(null, false);
+        var suspended = _deps.Suspensions?.Current ?? Suspensions.None;
+        var adminSteps = 0;
+        foreach (var recipe in RecipeSelector.Select(recipes, causes, evidence, device, suspended))
+        {
+            var planId = batchId + "-r" + (batch.Count + 1).ToString(CultureInfo.InvariantCulture);
+            var compiled = RecipeCompiler.Compile(recipe, evidence, _deps.Registry, planId);
+            if (compiled is null || !FixPlanValidator.Validate(compiled.Plan, _deps.Registry).IsValid)
+            {
+                continue;
+            }
+
+            // كل خطوات المدير في نافذة UAC واحدة، والمساعد يقبل خطة واحدة بحد أقصى للخطوات.
+            var admin = compiled.Plan.Steps.Count(st => IsAdmin(st.BrickId));
+            if (adminSteps + admin > FixPlanValidator.MaxSteps)
+            {
+                continue;
+            }
+
+            adminSteps += admin;
+            batch.Add(compiled);
+        }
+
+        return batch;
     }
 
     // ---------- التنفيذ ----------
@@ -309,7 +374,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         }
 
         if (current.RecipeIds.Count > 0
-            && _deps.RecipeIdOf?.Invoke(plan) is { } recipeId
+            && (_deps.RecipeIdOf ?? (p => p.RecipeId)).Invoke(plan) is { } recipeId
             && current.RecipeIds.Contains(recipeId, StringComparer.Ordinal))
         {
             return true;
@@ -319,82 +384,48 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
             && plan.Steps.Any(s => current.BrickIds.Contains(s.BrickId, StringComparer.Ordinal));
     }
 
-    private async Task<ResultModel> RejectSuspendedAsync(FixPlan plan)
+    private async Task<ResultModel> RejectSuspendedAsync(ScanState scan)
     {
-        var outcomes = new StepOutcome[plan.Steps.Count];
+        var outcomes = new StepOutcome[scan.Plan.Steps.Count];
         Array.Fill(outcomes, new StepOutcome(AuditOutcome.Rejected, SuspensionKeys.SuspendedBrick));
-        foreach (var step in plan.Steps)
+        foreach (var c in scan.Batch)
         {
-            await _deps.AuditLog.AppendAsync(
-                new AuditEntry(0, _deps.Time.GetUtcNow(), plan.Id, step.BrickId, JsonSerializer.Serialize(step.Args), AuditOutcome.Rejected, SuspensionKeys.SuspendedBrick, null),
-                CancellationToken.None).ConfigureAwait(false);
+            foreach (var step in c.Plan.Steps)
+            {
+                await _deps.AuditLog.AppendAsync(
+                    new AuditEntry(0, _deps.Time.GetUtcNow(), c.Plan.Id, step.BrickId, JsonSerializer.Serialize(step.Args), AuditOutcome.Rejected, SuspensionKeys.SuspendedBrick, null),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
         }
 
-        return BuildResult(plan, outcomes, new Dictionary<string, Comparison>(StringComparer.Ordinal), autoRolledBack: false);
+        return BuildResult(scan.Plan, outcomes, new Dictionary<string, Comparison>(StringComparer.Ordinal), autoRolledBack: false, notes: new HashSet<string>(StringComparer.Ordinal));
     }
 
-    private async Task<ResultModel> RunPlanAsync(FixPlan plan, ScanState scan, CancellationToken ct)
+    /// <summary>
+    /// RecipeSelector ← RecipeCompiler ← <see cref="RecipeRunner.RunBatchAsync"/>: قياس قبل لكل مقياس وصفة ←
+    /// تنفيذ كل الخطط (خطوات المدير كلها في نافذة UAC واحدة) ← قياس بعد ← حكم لكل وصفة بعتبتها وسياسة تراجعها.
+    /// </summary>
+    private async Task<ResultModel> RunBatchAsync(ScanState scan, CancellationToken ct)
     {
-        var count = plan.Steps.Count;
-        var outcomes = new StepOutcome[count];
-        Array.Fill(outcomes, new StepOutcome(AuditOutcome.Skipped, ExecutionKeys.SkippedAfterFailure));
-
-        var localIdx = new List<int>();
-        var adminIdx = new List<int>();
-        for (var i = 0; i < count; i++)
-        {
-            (IsAdmin(plan.Steps[i].BrickId) ? adminIdx : localIdx).Add(i);
-        }
-
-        var before = await SampleAllAsync(ct).ConfigureAwait(false);
-
-        // 1) الخطوات العادية محلياً عبر PlanExecutor (لقطة ← تطبيق ← تراجع عكسي عند الفشل).
-        var executor = new PlanExecutor(_localRegistry, _deps.AuditLog, _deps.Time);
-        var localOk = true;
-        if (localIdx.Count > 0)
-        {
-            var localPlan = new FixPlan(plan.Id, localIdx.Select(i => plan.Steps[i]).ToList(), plan.ReasonKey);
-            var local = await executor.ExecuteAsync(localPlan, ct).ConfigureAwait(false);
-            if (local.RejectKey is not null)
-            {
-                localOk = false;
-                foreach (var i in localIdx)
-                {
-                    outcomes[i] = new StepOutcome(AuditOutcome.Rejected, local.RejectKey);
-                }
-            }
-            else
-            {
-                localOk = local.Succeeded;
-                foreach (var s in local.Steps)
-                {
-                    if (s.StepIndex >= 0 && s.StepIndex < localIdx.Count)
-                    {
-                        outcomes[localIdx[s.StepIndex]] = new StepOutcome(s.Outcome, s.MessageKey);
-                    }
-                }
-            }
-        }
-
-        // 2) خطوات المدير كلها في دفعة واحدة (نافذة UAC واحدة). إن فشلت المحلية لا نكمل.
-        if (adminIdx.Count > 0)
-        {
-            var adminPlan = new FixPlan(plan.Id + AdminPlanSuffix, adminIdx.Select(i => plan.Steps[i]).ToList(), plan.ReasonKey);
-            var snapshots = new string?[adminIdx.Count];
-            if (localOk)
-            {
-                var request = new ElevationRequest(ElevationEnvelope.CurrentVersion, adminPlan, Guid.NewGuid().ToString("N"));
-                var launch = await _deps.Launcher.RunAsync(request, ct).ConfigureAwait(false);
-                ApplyElevation(launch, adminPlan, adminIdx, outcomes, snapshots);
-            }
-
-            await LogAdminStepsAsync(adminPlan, adminIdx, outcomes, snapshots).ConfigureAwait(false);
-        }
-
-        // 3) القياس بعد، والمقارنة بالوسيط.
-        var after = await SampleAllAsync(ct).ConfigureAwait(false);
-        var comparisons = new Dictionary<string, Comparison>(StringComparer.Ordinal);
+        var batch = scan.Batch;
+        var samplers = new Dictionary<string, IMetricSampler>(StringComparer.Ordinal);
         foreach (var sampler in _deps.Samplers)
+        {
+            samplers.TryAdd(sampler.Metric.Key, sampler);
+        }
+
+        // مقاييس العرض العامة (المساحة الحرة، الذاكرة) التي لا تقيسها الوصفات: قبل وبعد الدفعة كلها.
+        var recipeMetrics = batch.Select(c => c.Recipe.Verify.Metric).ToHashSet(StringComparer.Ordinal);
+        var displaySamplers = samplers.Values.Where(x => !recipeMetrics.Contains(x.Metric.Key)).ToList();
+        var before = await SampleAllAsync(displaySamplers, ct).ConfigureAwait(false);
+
+        var executor = new ProductionRecipePlanExecutor(_deps.Registry, _localRegistry, _deps.AuditLog, _deps.Launcher, _deps.Time);
+        var runner = new RecipeRunner(executor, samplers, _deps.Time, _deps.SampleGap);
+        var runs = await runner.RunBatchAsync(batch, ct).ConfigureAwait(false);
+
+        var after = await SampleAllAsync(displaySamplers, ct).ConfigureAwait(false);
+        var comparisons = new Dictionary<string, Comparison>(StringComparer.Ordinal);
+        foreach (var sampler in displaySamplers)
         {
             var key = sampler.Metric.Key;
             if (before.TryGetValue(key, out var b) && after.TryGetValue(key, out var a))
@@ -403,40 +434,90 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
             }
         }
 
-        // 4) ساء الوضع بوضوح (3 قياسات فوق العتبة)؟ نتراجع تلقائياً عن الخطوات المحلية القابلة للتراجع.
+        // نتائج الخطوات لكل وصفة، ثم دمجها بترتيب خطة العرض.
+        var outcomes = new List<StepOutcome>(scan.Plan.Steps.Count);
+        var notes = new HashSet<string>(StringComparer.Ordinal);
         var autoRolledBack = false;
-        var anyLocalReversible = localIdx.Exists(i => outcomes[i].Outcome == AuditOutcome.Applied && IsReversible(plan.Steps[i].BrickId));
-        if (anyLocalReversible && comparisons.Values.Any(c => c.Verdict == Verdict.Worse))
+        for (var r = 0; r < batch.Count; r++)
         {
-            var rollback = await executor.RollbackAsync(plan.Id, CancellationToken.None).ConfigureAwait(false);
-            if (rollback.RolledBack)
+            var c = batch[r];
+            var run = runs[r];
+            if (run.Comparison is { } cmp)
             {
-                autoRolledBack = true;
-                foreach (var i in localIdx.Where(i => outcomes[i].Outcome == AuditOutcome.Applied && IsReversible(plan.Steps[i].BrickId)))
-                {
-                    outcomes[i] = outcomes[i] with { Outcome = AuditOutcome.RolledBack };
-                }
+                comparisons.TryAdd(cmp.Metric.Key, cmp);
             }
+
+            StepOutcome[] o;
+            if (executor.Outcomes.TryGetValue(c.Plan.Id, out var executed))
+            {
+                o = (StepOutcome[])executed.Clone();
+            }
+            else
+            {
+                // رُفضت قبل أي تنفيذ (مقياس مجهول أو فاشل...): لا شيء تغيّر.
+                o = new StepOutcome[c.Plan.Steps.Count];
+                Array.Fill(o, new StepOutcome(AuditOutcome.Rejected, SafeKey(run.ReasonKey ?? RecipeKeys.PlanMismatch)));
+            }
+
+            switch (run.Outcome)
+            {
+                case RecipeOutcome.RolledBack:
+                    autoRolledBack = true;
+                    for (var i = 0; i < o.Length; i++)
+                    {
+                        if (o[i].Outcome == AuditOutcome.Applied && IsReversible(c.Plan.Steps[i].BrickId) && !IsAdmin(c.Plan.Steps[i].BrickId))
+                        {
+                            o[i] = o[i] with { Outcome = AuditOutcome.RolledBack };
+                        }
+                    }
+
+                    break;
+                case RecipeOutcome.NeedsUserDecision:
+                    notes.Add(EngineKeys.ResultNeedsDecision);
+                    break;
+                case RecipeOutcome.RollbackUnavailable:
+                    notes.Add(EngineKeys.ResultRollbackNeedsAdmin);
+                    break;
+            }
+
+            outcomes.AddRange(o);
+            NotifyPlanFinished(c, run, scan, o);
         }
 
-        NotifyPlanFinished(plan, scan, outcomes, comparisons, autoRolledBack);
-        return BuildResult(plan, outcomes, comparisons, autoRolledBack);
+        Remember(scan.Plan.Id, batch.Select(c => c.Plan.Id).ToList());
+        return BuildResult(scan.Plan, [.. outcomes], comparisons, autoRolledBack, notes);
     }
 
-    /// <summary>ملخّص للقياس المجهول: معرّفات وأرقام مقيسة فقط. فشل المستمع لا يمس النتيجة.</summary>
-    private void NotifyPlanFinished(FixPlan plan, ScanState scan, StepOutcome[] outcomes, Dictionary<string, Comparison> comparisons, bool autoRolledBack)
+    /// <summary>يتذكّر خطط الدفعة ليعمل زر «تراجع عن الكل» في صفحة النتيجة على كل وصفاتها.</summary>
+    private void Remember(string batchId, IReadOnlyList<string> planIds)
     {
-        if (_deps.OnPlanFinished is not { } notify)
+        _batches[batchId] = planIds;
+        _batchOrder.Enqueue(batchId);
+        while (_batchOrder.Count > MaxRememberedBatches)
+        {
+            _batches.Remove(_batchOrder.Dequeue());
+        }
+    }
+
+    /// <summary>ملخّص للقياس المجهول لكل وصفة: معرّفها وإصدارها وأرقام مقيسة فقط. فشل المستمع لا يمس النتيجة.</summary>
+    private void NotifyPlanFinished(CompiledRecipe c, RecipeRunResult run, ScanState scan, StepOutcome[] outcomes)
+    {
+        if (_deps.OnPlanFinished is not { } notify || run.Outcome == RecipeOutcome.Rejected)
         {
             return;
         }
 
+        var problems = c.Recipe.ProblemIds.ToHashSet(StringComparer.Ordinal);
         var report = new PlanReport(
-            scan.Causes.Select(c => c.Id).ToList(),
-            plan.Steps.Select(s => s.BrickId).ToList(),
-            comparisons.Values.ToList(),
+            scan.Causes.Select(x => x.Id).Where(problems.Contains).ToList(),
+            c.Plan.Steps.Select(st => st.BrickId).Distinct(StringComparer.Ordinal).ToList(),
+            run.Comparison is { } cmp ? new List<Comparison> { cmp } : new List<Comparison>(),
             outcomes.Count(o => o.Outcome == AuditOutcome.Applied),
-            autoRolledBack);
+            run.Outcome == RecipeOutcome.RolledBack)
+        {
+            RecipeId = c.Recipe.Id,
+            RecipeVersion = c.Recipe.Version,
+        };
         try
         {
             notify(report);
@@ -447,79 +528,9 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         }
     }
 
-    /// <summary>الرد يأتي من ملف في مجلد يملكه المستخدم: يُعامل كبيانات غير موثوقة (مفاتيح آمنة فقط، ومعرّف اللبنة من خطتنا).</summary>
-    private static void ApplyElevation(ElevationLaunchResult launch, FixPlan adminPlan, List<int> adminIdx, StepOutcome[] outcomes, string?[] snapshots)
+    private async Task<Dictionary<string, IReadOnlyList<double>>> SampleAllAsync(IReadOnlyList<IMetricSampler> samplers, CancellationToken ct)
     {
-        if (launch.Status == ElevationLaunchStatus.Cancelled)
-        {
-            foreach (var i in adminIdx)
-            {
-                outcomes[i] = new StepOutcome(AuditOutcome.Skipped, ElevationKeys.Cancelled);
-            }
-
-            return;
-        }
-
-        if (launch.Status != ElevationLaunchStatus.Completed || launch.Response is null)
-        {
-            var key = SafeKey(launch.ErrorKey ?? ElevationKeys.NoResponse);
-            foreach (var i in adminIdx)
-            {
-                outcomes[i] = new StepOutcome(AuditOutcome.Failed, key);
-            }
-
-            return;
-        }
-
-        var response = launch.Response;
-        if (!response.Accepted)
-        {
-            var key = SafeKey(response.RejectKey ?? ElevationKeys.BadResponse);
-            foreach (var i in adminIdx)
-            {
-                outcomes[i] = new StepOutcome(AuditOutcome.Rejected, key);
-            }
-
-            return;
-        }
-
-        foreach (var s in response.Steps)
-        {
-            if (s.StepIndex < 0 || s.StepIndex >= adminIdx.Count
-                || !string.Equals(s.BrickId, adminPlan.Steps[s.StepIndex].BrickId, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            outcomes[adminIdx[s.StepIndex]] = new StepOutcome(s.Outcome, SafeKey(s.MessageKey));
-            snapshots[s.StepIndex] = s.Outcome == AuditOutcome.Applied && s.SnapshotJson is { Length: <= MaxSnapshotLength }
-                ? s.SnapshotJson
-                : null;
-        }
-    }
-
-    private async Task LogAdminStepsAsync(FixPlan adminPlan, List<int> adminIdx, StepOutcome[] outcomes, string?[] snapshots)
-    {
-        for (var j = 0; j < adminIdx.Count; j++)
-        {
-            var step = adminPlan.Steps[j];
-            var outcome = outcomes[adminIdx[j]];
-            var entry = new AuditEntry(
-                0,
-                _deps.Time.GetUtcNow(),
-                adminPlan.Id,
-                step.BrickId,
-                JsonSerializer.Serialize(step.Args),
-                outcome.Outcome,
-                outcome.Key,
-                snapshots[j]);
-            await _deps.AuditLog.AppendAsync(entry, CancellationToken.None).ConfigureAwait(false);
-        }
-    }
-
-    private async Task<Dictionary<string, IReadOnlyList<double>>> SampleAllAsync(CancellationToken ct)
-    {
-        var tasks = _deps.Samplers.Select(async s =>
+        var tasks = samplers.Select(async s =>
         {
             try
             {
@@ -548,11 +559,13 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
 
     // ---------- تحويل إلى نماذج العرض ----------
 
-    private ResultModel BuildResult(FixPlan plan, StepOutcome[] outcomes, Dictionary<string, Comparison> comparisons, bool autoRolledBack)
+    private ResultModel BuildResult(FixPlan plan, StepOutcome[] outcomes, Dictionary<string, Comparison> comparisons, bool autoRolledBack, HashSet<string> notes)
     {
         var count = plan.Steps.Count;
         var applied = outcomes.Count(o => o.Outcome == AuditOutcome.Applied);
         var titleKey = autoRolledBack ? EngineKeys.ResultAutoRolledBack
+            : notes.Contains(EngineKeys.ResultRollbackNeedsAdmin) ? EngineKeys.ResultRollbackNeedsAdmin
+            : notes.Contains(EngineKeys.ResultNeedsDecision) ? EngineKeys.ResultNeedsDecision
             : applied == count ? EngineKeys.ResultOk
             : applied > 0 ? EngineKeys.ResultPartial
             : EngineKeys.ResultNone;
@@ -907,7 +920,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         IReadOnlyList<Evidence> Evidence,
         IReadOnlyList<Cause> Causes,
         HealthScore Health,
-        FixPlan Plan);
+        FixPlan Plan,
+        IReadOnlyList<CompiledRecipe> Batch);
 
-    private readonly record struct StepOutcome(AuditOutcome Outcome, string Key);
 }

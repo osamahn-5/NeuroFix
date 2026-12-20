@@ -210,4 +210,15 @@
   <data name="Settings_Telemetry_F9" xml:space="preserve"><value>اليوم فقط، دون الساعة.</value></data>
   <data name="Settings_Telemetry_Never" xml:space="preserve"><value>لا نرسل أبداً: أسماء ملفات، ولا مسارات، ولا أسماء مستخدمين أو أجهزة، ولا عناوين شبكة، ولا محتوى ملفات أو سجلات.</value></data>
   <data name="Settings_Telemetry_Close" xml:space="preserve"><value>إغلاق</value></data>
+  <data name="Result_Engine_NeedsDecision" xml:space="preserve"><value>نُفّذت الخطوات لكن القياس لم يُظهر تحسّناً واضحاً؛ يمكنك التراجع إن شئت</value></data>
+  <data name="Result_Engine_RollbackNeedsAdmin" xml:space="preserve"><value>لم يتحسّن القياس، والتراجع عن هذه الخطوات يحتاج صلاحيات مدير</value></data>
+  <data name="Msg_recipe_plan_empty" xml:space="preserve"><value>لم تبقَ خطوة صالحة في هذه الوصفة فلم تُنفَّذ</value></data>
+  <data name="Msg_recipe_plan_mismatch" xml:space="preserve"><value>الخطة لا تطابق وصفتها فرُفضت قبل التنفيذ</value></data>
+  <data name="Msg_recipe_duplicate_plan_id" xml:space="preserve"><value>خطة مكررة فرُفضت قبل التنفيذ</value></data>
+  <data name="Msg_recipe_metric_unknown" xml:space="preserve"><value>تعذّر قياس نتيجة هذه الوصفة فلم تُنفَّذ</value></data>
+  <data name="Msg_recipe_metric_direction_mismatch" xml:space="preserve"><value>مقياس الوصفة غير متوافق فلم تُنفَّذ</value></data>
+  <data name="Msg_recipe_threshold_invalid" xml:space="preserve"><value>عتبة القياس في الوصفة غير صالحة فلم تُنفَّذ</value></data>
+  <data name="Msg_recipe_metric_failed" xml:space="preserve"><value>تعذّرت قراءة القياس قبل التنفيذ فلم يتغيّر شيء</value></data>
+  <data name="Msg_recipe_executor_error" xml:space="preserve"><value>حدث خطأ أثناء التنفيذ</value></data>
+  <data name="Msg_recipe_rollback_unavailable" xml:space="preserve"><value>التراجع يحتاج صلاحيات مدير</value></data>
 </root>

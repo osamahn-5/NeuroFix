@@ -1,3 +1,5 @@
+using NeuroFix.Core.Recipes;
+
 namespace NeuroFix.PackSigner;
 
 /// <summary>كل رسائل الأداة الموجّهة للمطوّر، بالعربية الفصحى.</summary>
@@ -16,6 +18,13 @@ internal static class Messages
               يتحقق من أن التوقيع صحيح وأنه صادر عن هذا المفتاح العام.
           bump --pack <pack.json>
               يزيد رقم الإصدار واحداً ويحدّث تاريخ الإنشاء. بعده يجب التوقيع من جديد.
+          recipes --pack <pack.json> --from <export.json>
+              يستبدل وصفات الحزمة بالوصفات المعتمدة المصدَّرة من لوحة المطوّر، ويضيف الوصفات الموقوفة
+              إلى قائمة الإيقاف. تُفحص كل وصفة قبل الكتابة. بعده: bump ثم sign ثم الرفع.
+
+        خيار إضافي للأمر sign:
+          --allow-empty-recipes
+              يسمح بتوقيع حزمة بلا وصفات. انتبه: حزمة بلا وصفات تعني ألا تُنفَّذ أي إصلاحات على الأجهزة.
 
         ملاحظة: لا تُقبل كلمة المرور معاملاً في سطر الأوامر حتى لا تُحفظ في سجل الأوامر.
         """;
@@ -60,6 +69,17 @@ internal static class Messages
         "قيمة suspended يجب أن تكون كائناً فيه brickIds وrecipeIds فقط، وكلاهما مصفوفة نصوص غير فارغة.";
     public const string PackBadNotes = "قيمة notes يجب أن تكون نصاً أو null.";
     public const string PackVersionOverflow = "بلغ رقم الإصدار الحد الأقصى ولا يمكن زيادته.";
+    public const string EmptyRecipesRefused =
+        "الحزمة لا تحتوي أي وصفة، أي أن الأجهزة لن تنفّذ أي إصلاح بعد تثبيتها. لم يُوقَّع شيء. "
+        + "إن كان هذا مقصوداً فأعد الأمر مع الخيار --allow-empty-recipes.";
+
+    public const string ExportNotJson = "ملف التصدير ليس JSON صالحاً (أو يبدأ بعلامة BOM).";
+    public const string ExportDuplicateProperty = "ملف التصدير يحتوي خاصية مكرّرة داخل الكائن نفسه.";
+    public const string ExportBadShape =
+        "ملف التصدير يجب أن يكون كائناً فيه recipes (مصفوفة) وsuspendedRecipeIds (مصفوفة) كما تصدّره لوحة المطوّر.";
+    public const string ExportBadSuspended = "قائمة suspendedRecipeIds في ملف التصدير تحتوي معرّفاً غير صالح.";
+    public const string RecipesResignReminder =
+        "لم يتغير رقم الإصدار. الخطوات التالية: bump ثم sign ثم رفع الحزمة من لوحة المطوّر.";
 
     public const string KeyFilesExist =
         "يوجد مفتاح في هذا المجلد مسبقاً. لن يُستبدل حتى لا يضيع مفتاحك الحالي. اختر مجلداً آخر.";
@@ -97,6 +117,37 @@ internal static class Messages
     public static string Bumped(int oldVersion, int newVersion) =>
         $"رُفع رقم الإصدار من {Num(oldVersion)} إلى {Num(newVersion)}.";
     public static string PackVersionLine(int version) => $"إصدار الحزمة: {Num(version)}";
+
+    public static string PackBadRecipe(int index, RecipeRejectReason reason) =>
+        $"الوصفة رقم {Num(index + 1)} في الحزمة غير صالحة: {Reason(reason)}";
+
+    public static string PackDuplicateRecipe(string id) => $"الوصفة {id} مكرّرة في الحزمة.";
+
+    public static string ExportBadRecipe(int index, RecipeRejectReason reason) =>
+        $"الوصفة رقم {Num(index + 1)} في ملف التصدير غير صالحة: {Reason(reason)}. لم يُكتب أي ملف.";
+
+    public static string ExportDuplicateRecipe(string id) => $"الوصفة {id} مكرّرة في ملف التصدير. لم يُكتب أي ملف.";
+
+    public static string ExportUnknownProperty(string name) => $"خاصية غير معروفة في ملف التصدير: {name}";
+
+    public static string RecipesReplaced(int total, int active, int approved) =>
+        $"استُبدلت وصفات الحزمة: {Num(total)} وصفة ({Num(active)} منشورة، و{Num(approved)} معتمدة ضمن Canary).";
+
+    public static string SuspensionsMerged(int added, int total) =>
+        $"أُضيف {Num(added)} معرّف إلى قائمة الوصفات الموقوفة، فأصبح فيها {Num(total)}.";
+
+    public static string RecipeAlsoSuspended(string id) =>
+        $"تنبيه: الوصفة {id} معتمدة في ملف التصدير لكنها ما زالت في قائمة الإيقاف داخل الحزمة، فلن تُنفَّذ. "
+        + "أزلها من suspended.recipeIds يدوياً إن كانت أُعيد اعتمادها.";
+
+    private static string Reason(RecipeRejectReason reason) => reason switch
+    {
+        RecipeRejectReason.UnknownField => "تحتوي حقلاً غير معروف",
+        RecipeRejectReason.BadTemplate => "قالب معامل غير صالح (يجب أن يملأ القالب القيمة كاملة)",
+        RecipeRejectReason.BadStatus => "الحالة يجب أن تكون Approved مع canaryPercent من 5 أو 25 أو 100، أو Active بلا canaryPercent",
+        RecipeRejectReason.LimitsExceeded => "تتجاوز أحد الحدود المسموحة (عدد الخطوات أو الطول أو العتبة)",
+        _ => "بنيتها لا تطابق العقد",
+    };
 
     private static string Num(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

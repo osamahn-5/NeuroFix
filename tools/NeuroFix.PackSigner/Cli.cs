@@ -19,6 +19,9 @@ internal sealed class Cli(TextWriter output, TextWriter error, IPasswordPrompt p
     private static readonly string[] SignOptions = ["--pack", "--key", "--out"];
     private static readonly string[] VerifyOptions = ["--pack", "--sig", "--pub"];
     private static readonly string[] BumpOptions = ["--pack"];
+    private static readonly string[] RecipesOptions = ["--pack", "--from"];
+
+    public const string AllowEmptyRecipesFlag = "--allow-empty-recipes";
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -33,11 +36,27 @@ internal sealed class Cli(TextWriter output, TextWriter error, IPasswordPrompt p
         try
         {
             string command = args[0];
-            Dictionary<string, string> options = ParseOptions(args.AsSpan(1));
+            var rest = args.Skip(1).ToList();
+
+            // خيار بلا قيمة، للأمر sign فقط.
+            bool allowEmptyRecipes = false;
+            if (command == "sign")
+            {
+                int flags = rest.RemoveAll(a => string.Equals(a, AllowEmptyRecipesFlag, StringComparison.Ordinal));
+                if (flags > 1)
+                {
+                    throw new UsageException(Messages.DuplicateOption(AllowEmptyRecipesFlag));
+                }
+
+                allowEmptyRecipes = flags == 1;
+            }
+
+            Dictionary<string, string> options = ParseOptions(rest.ToArray());
             return command switch
             {
                 "keygen" => Keygen(Require(options, "--out", KeygenOptions)),
-                "sign" => Sign(options),
+                "sign" => Sign(options, allowEmptyRecipes),
+                "recipes" => Recipes(options),
                 "verify" => Verify(options),
                 "bump" => Bump(Require(options, "--pack", BumpOptions)),
                 _ => UsageError(Messages.UnknownCommand(command)),
@@ -105,7 +124,7 @@ internal sealed class Cli(TextWriter output, TextWriter error, IPasswordPrompt p
         }
     }
 
-    private int Sign(Dictionary<string, string> options)
+    private int Sign(Dictionary<string, string> options, bool allowEmptyRecipes)
     {
         string[] allowed = SignOptions;
         string packPath = Require(options, "--pack", allowed);
@@ -119,7 +138,15 @@ internal sealed class Cli(TextWriter output, TextWriter error, IPasswordPrompt p
 
         // نقرأ البايتات مرة واحدة ونوقّع تلك النسخة نفسها، فلا يتغير شيء بين التحقق والتوقيع.
         byte[] pack = ReadBytes(packPath);
-        int version = PackFormat.Validate(pack);
+        PackInfo info = PackFormat.Inspect(pack);
+        int version = info.Version;
+
+        // حزمة بلا وصفات = لا إصلاحات على الأجهزة؛ لا تُوقَّع إلا بقرار صريح.
+        if (info.RecipeCount == 0 && !allowEmptyRecipes)
+        {
+            throw new PackSignerException(Messages.EmptyRecipesRefused);
+        }
+
         string keyPem = ReadText(keyPath);
 
         char[] password = passwords.Read(Messages.PromptPassword);
@@ -176,6 +203,27 @@ internal sealed class Cli(TextWriter output, TextWriter error, IPasswordPrompt p
         WriteReplace(packPath, json);
         output.WriteLine(Messages.Bumped(oldVersion, newVersion));
         output.WriteLine(Messages.BumpResignReminder);
+        return ExitOk;
+    }
+
+    private int Recipes(Dictionary<string, string> options)
+    {
+        string packPath = Require(options, "--pack", RecipesOptions);
+        string fromPath = Require(options, "--from", RecipesOptions);
+
+        byte[] pack = ReadBytes(packPath);
+        byte[] export = ReadBytes(fromPath);
+        (byte[] json, RecipesSummary summary) = PackFormat.ReplaceRecipes(pack, export);
+        WriteReplace(packPath, json);
+
+        output.WriteLine(Messages.RecipesReplaced(summary.Total, summary.Active, summary.Approved));
+        output.WriteLine(Messages.SuspensionsMerged(summary.SuspendedAdded, summary.SuspendedTotal));
+        foreach (string id in summary.AlsoSuspended)
+        {
+            output.WriteLine(Messages.RecipeAlsoSuspended(id));
+        }
+
+        output.WriteLine(Messages.RecipesResignReminder);
         return ExitOk;
     }
 
