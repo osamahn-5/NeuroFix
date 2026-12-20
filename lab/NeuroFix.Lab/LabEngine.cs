@@ -88,10 +88,8 @@ public sealed class RecipeLabEngine : ILabEngine
 
     public async Task<IReadOnlyList<Evidence>> ScanAsync(CancellationToken ct)
     {
-        var evidence = await _scanner.ScanAsync(ScanDepth.Deep, ct).ConfigureAwait(false);
-
-        // ⚠ بديل مؤقت حتى يضيف Task B الحقل essential في StartupScanner (انظر EngineBindings.cs).
-        return Stubs.StubStartupEssential.Augment(evidence);
+        // StartupScanner يضيف الحقل essential بنفسه (Task B)، فالأدلة تُستخدم كما هي.
+        return await _scanner.ScanAsync(ScanDepth.Deep, ct).ConfigureAwait(false);
     }
 
     public bool Detects(Recipe recipe, IReadOnlyList<Evidence> evidence)
