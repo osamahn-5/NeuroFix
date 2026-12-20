@@ -12,7 +12,12 @@
     "ACCESS_TEAM_DOMAIN": "neurofix.cloudflareaccess.com",
     "ACCESS_AUD": "2ae1857b121aa68f68259b7a058c2176633274d25fd0da645098670d5adc0bad",
     // مفاتيح عامة فقط: { "<keyId>": "<base64 SPKI DER>" } — تُضاف بعد توليد مفتاح التوقيع على جهاز المطوّر.
-    "TRUSTED_PUBLIC_KEYS": "{}"
+    "TRUSTED_PUBLIC_KEYS": "{}",
+    // هوية مختبر GitHub (ليست أسراراً): /lab/results يقبل فقط رمز OIDC من lab.yml على main في هذا المستودع.
+    "LAB_OIDC_AUDIENCE": "neurofix-lab",
+    "LAB_REPOSITORY_ID": "1494094481",
+    "LAB_REPOSITORY": "osamahn-5/NeuroFix",
+    "LAB_WORKFLOW_REF": "osamahn-5/NeuroFix/.github/workflows/lab.yml@refs/heads/main"
   },
   "workers_dev": true,
   "preview_urls": false,

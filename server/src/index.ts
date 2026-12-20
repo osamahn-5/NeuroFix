@@ -6,6 +6,9 @@ import type { AppVars, Env } from "./env";
 import { applyFlagsUpdate, loadFlags } from "./flags";
 import { parseTelemetryBatch } from "./telemetry";
 import { installRateLimited } from "./ratelimit";
+import { handleLabResults } from "./lab";
+import { parseStrictJson } from "./recipe-schema";
+import { packRecipeMismatches, registerRecipeRoutes } from "./recipes";
 
 const MAX_PACK_BYTES = 1024 * 1024;
 const MAX_TELEMETRY_BYTES = 64 * 1024;
@@ -110,6 +113,10 @@ app.post("/v1/telemetry", async (c) => {
   );
   return c.body(null, 204);
 });
+
+// ───────────── /lab (مختبر GitHub — خارج Access، هوية OIDC فقط) ─────────────
+
+app.post("/lab/results", handleLabResults);
 
 // ───────────── /admin (خلف Cloudflare Access) ─────────────
 
@@ -225,6 +232,13 @@ app.post("/admin/packs", async (c) => {
     return c.json({ error: "invalid_pack_format" }, 400);
   }
   const version = meta.version as number;
+  // الوصفات في الحزمة يجب أن تطابق حالاتها في D1 (Approved/Active، نفس التعريف والنسبة)، وإلا لا تُحفظ.
+  const strict = parseStrictJson(dec.decode(packBytes));
+  if (strict === undefined || strict === null || typeof strict !== "object" || Array.isArray(strict)) {
+    return c.json({ error: "invalid_pack_json" }, 400);
+  }
+  const mismatched = await packRecipeMismatches(c.env.DB, strict["recipes"]);
+  if (mismatched.length > 0) return c.json({ error: "recipe_state_mismatch", recipeIds: mismatched }, 422);
   const latest = await c.env.DB.prepare("SELECT MAX(version) AS v FROM packs").first<{ v: number | null }>();
   if (latest?.v != null && version <= latest.v) {
     return c.json({ error: "version_not_newer", latest: latest.v }, 409);
@@ -263,6 +277,8 @@ app.post("/admin/packs/:version/activate", async (c) => {
   await audit(c.env, c.get("actorEmail"), "pack.activate", { version, previous: active?.version ?? null });
   return c.json({ version, active: true });
 });
+
+registerRecipeRoutes(app);
 
 app.get("/admin/audit", async (c) => {
   const { results } = await c.env.DB.prepare(
