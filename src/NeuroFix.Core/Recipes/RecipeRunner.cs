@@ -293,6 +293,6 @@ public sealed class RecipeRunner
     private static RecipeRunResult Result(CompiledRecipe c, RecipeOutcome outcome, PlanResult execution, Comparison? comparison, string key) =>
         new(c.Recipe.Id, c.Recipe.Version, c.Plan.Id, outcome, execution, comparison, key);
 
-    private static IReadOnlyList<RecipeRunResult> Finish(RecipeRunResult?[] results) =>
+    private static System.Collections.ObjectModel.ReadOnlyCollection<RecipeRunResult> Finish(RecipeRunResult?[] results) =>
         results.Select(r => r!).ToList().AsReadOnly();
 }
