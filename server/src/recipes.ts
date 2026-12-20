@@ -324,6 +324,8 @@ export function registerRecipeRoutes(app: App): void {
 
     const row = await getRecipe(c.env.DB, p.id, p.version);
     if (!row) return c.json({ error: "not_found" }, 404);
+    // نقرة ثانية على «اعتماد» بنفس النسبة بعد نجاح الأولى: لا انتقال مكرر.
+    if (row.state === "Approved" && to === "Approved" && row.canary_percent === cp) return c.json({ error: "state_changed" }, 409);
     const passedAll = await labPassedAllImages(c.env.DB, p.id, p.version, row.definition_sha256);
     const r = transition(row.state, to, "admin", {
       labPassedAllImages: passedAll,
