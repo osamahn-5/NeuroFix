@@ -142,7 +142,8 @@ export interface RecipeHistoryEntry {
   toState: RecipeState;
   canaryPercent: number | null;
   actor: string;
-  reason: string;
+  /** انتقالات المختبر بلا سبب مكتوب (null). */
+  reason: string | null;
   at: string;
 }
 export interface LabRun {

@@ -43,9 +43,31 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** معرّفات الوصفات المخالفة (ردّ 422 recipe_state_mismatch أو 409 definition_changed). */
+    public recipeIds: string[] = [],
   ) {
     super(message);
   }
+}
+
+/**
+ * السيرفر يردّ على الأخطاء بـ JSON بالشكل {error: "<رمز>", recipeIds?: [...]}. الرسالة = الرمز وحده
+ * (تترجمه الواجهة إلى نص عربي)، وإن لم يكن الرد بهذا الشكل يبقى النص كما هو.
+ */
+export function apiErrorFrom(status: number, body: string): ApiError {
+  try {
+    const v = JSON.parse(body) as unknown;
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) {
+      const o = v as Record<string, unknown>;
+      if (typeof o["error"] === "string") {
+        const ids = Array.isArray(o["recipeIds"]) ? o["recipeIds"].filter((x): x is string => typeof x === "string") : [];
+        return new ApiError(status, o["error"], ids);
+      }
+    }
+  } catch {
+    // ليس JSON: نص الخطأ كما هو.
+  }
+  return new ApiError(status, body);
 }
 
 /** مدة صلاحية الأعلام في الجهاز (ثابتة في /v1/flags؛ لا تُعاد في /admin/flags). */
@@ -114,7 +136,7 @@ export function createHttpApi(base = "", fetchImpl: typeof fetch = fetch): Admin
   async function call<T>(method: string, path: string, body?: BodyInit, headers?: HeadersInit): Promise<T> {
     const res = await fetchImpl(`${base}${path}`, { method, body, headers, credentials: "same-origin" });
     if (!res.ok) {
-      throw new ApiError(res.status, await res.text().catch(() => res.statusText));
+      throw apiErrorFrom(res.status, await res.text().catch(() => res.statusText));
     }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;

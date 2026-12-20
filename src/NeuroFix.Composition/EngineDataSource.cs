@@ -559,7 +559,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
 
     // ---------- تحويل إلى نماذج العرض ----------
 
-    private ResultModel BuildResult(FixPlan plan, StepOutcome[] outcomes, Dictionary<string, Comparison> comparisons, bool autoRolledBack, IReadOnlySet<string> notes)
+    private ResultModel BuildResult(FixPlan plan, StepOutcome[] outcomes, Dictionary<string, Comparison> comparisons, bool autoRolledBack, HashSet<string> notes)
     {
         var count = plan.Steps.Count;
         var applied = outcomes.Count(o => o.Outcome == AuditOutcome.Applied);

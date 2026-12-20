@@ -24,10 +24,30 @@ public static class LabRecipeLoader
         return [.. files.Select(Load)];
     }
 
+    /// <summary>
+    /// البصمة على بايتات الملف الخام كما هي (السيرفر يعيد حسابها على بايتات UTF-8 لنص <c>definition</c>):
+    /// لذلك يُرفض ملف فيه BOM أو بايتات UTF-8 غير صالحة، ويُتحقق أن النص المرفوع يعود إلى البايتات نفسها حرفياً
+    /// (لا إعادة تسلسل للوصفة أبداً). <c>.gitattributes</c> يمنع تحويل الأسطر على ويندوز.
+    /// </summary>
     public static LabRecipeFile Load(string path)
     {
-        var text = StrictUtf8.GetString(File.ReadAllBytes(path));
-        return Parse(text, Path.GetFileNameWithoutExtension(path));
+        var bytes = File.ReadAllBytes(path);
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            throw new InvalidOperationException("lab.recipe_bom");
+        }
+
+        var text = StrictUtf8.GetString(bytes);
+        if (!StrictUtf8.GetBytes(text).AsSpan().SequenceEqual(bytes))
+        {
+            throw new InvalidOperationException("lab.recipe_not_byte_identical");
+        }
+
+        var file = Parse(text, Path.GetFileNameWithoutExtension(path));
+        var rawSha = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        return string.Equals(file.DefinitionSha256, rawSha, StringComparison.Ordinal)
+            ? file
+            : throw new InvalidOperationException("lab.recipe_not_byte_identical");
     }
 
     /// <summary>يرمي إن رُفضت الوصفة أو لم يطابق معرّفها اسم ملفها.</summary>

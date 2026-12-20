@@ -26,7 +26,14 @@ const OUTCOMES: { key: Outcome; label: string; color: string }[] = [
   { key: "rolled_back", label: "تراجع", color: "var(--red)" },
 ];
 
-const errText = (e: unknown) => (e instanceof ApiError ? `تعذّر تنفيذ الطلب (${e.status}): ${e.message}` : "تعذّر الاتصال بالخادم.");
+const errText = (e: unknown) => {
+  if (!(e instanceof ApiError)) return "تعذّر الاتصال بالخادم.";
+  // الحزمة فيها وصفة لا تطابق حالتها المعتمدة على السيرفر: نعرض المعرّفات لتصحيح export.json ثم إعادة التوقيع.
+  if (e.message === "recipe_state_mismatch") {
+    return `رُفضت الحزمة: وصفات لا تطابق حالتها المعتمدة على الخادم (${e.recipeIds.join("، ")}). صدّر الوصفات من جديد ثم وقّع الحزمة.`;
+  }
+  return `تعذّر تنفيذ الطلب (${e.status}): ${e.message}`;
+};
 
 function head(title: string, sub: string) {
   return h("header", { class: "page-head" }, h("h1", {}, title), h("p", { class: "sub" }, sub));

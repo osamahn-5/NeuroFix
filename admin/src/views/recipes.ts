@@ -39,6 +39,10 @@ const errText = (e: unknown) => {
     lab_not_passed: "لم تجتز الوصفة المختبر بعد.",
     field_stats_required: "النشر الكامل يحتاج نتائج ميدانية (المرحلة 6) ولا يتوفر الآن.",
     state_changed: "تغيّرت حالة الوصفة قبل تنفيذ طلبك. حدّث الصفحة وأعد المحاولة.",
+    invalid_reason: "السبب إلزامي (حتى 500 حرف).",
+    invalid_canary: "اختر نسبة Canary صالحة: 5٪ أو 25٪ أو 100٪.",
+    invalid_body: "الطلب غير صالح.",
+    not_found: "الوصفة غير موجودة.",
   };
   return known[e.message] ?? `تعذّر تنفيذ الطلب (${e.status}).`;
 };
@@ -325,7 +329,7 @@ export function recipeDetailPage(id: string, version: number): Page {
           h("td", {}, h("small", {}, formatDate(e.at))),
           h("td", {}, e.fromState ? stateLabel(e.fromState) : "—", " ← ", h("strong", {}, stateLabel(e.toState)), e.canaryPercent ? ` (${fmtCanary(e.canaryPercent)})` : ""),
           h("td", {}, h("code", {}, e.actor)),
-          h("td", {}, e.reason),
+          h("td", {}, e.reason ?? "—"),
         ),
       );
     }

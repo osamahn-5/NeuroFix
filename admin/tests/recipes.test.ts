@@ -138,6 +138,16 @@ describe("api_wraps_contract_4_paths", () => {
     expect(JSON.parse(String(calls[3]!.body))).toEqual({ reason: "سبب", confirmId: ID });
     expect(new Headers(calls[2]!.headers).get("Content-Type")).toBe("application/json");
   });
+  it("server_error_body_maps_to_error_code", async () => {
+    // السيرفر يردّ {error: "<رمز>"}؛ الواجهة تترجم الرمز (لا نص JSON خام).
+    const f = (async () => Response.json({ error: "lab_not_passed" }, { status: 409 })) as unknown as typeof fetch;
+    await expect(createHttpApi("", f).transitionRecipe(ID, 1, { to: "Approved", canaryPercent: 5, reason: "س", confirmId: ID }))
+      .rejects.toMatchObject({ status: 409, message: "lab_not_passed" });
+    const g = (async () => Response.json({ error: "recipe_state_mismatch", recipeIds: [ID] }, { status: 422 })) as unknown as typeof fetch;
+    await expect(createHttpApi("", g).uploadPack("{}", "{}")).rejects.toMatchObject({ status: 422, message: "recipe_state_mismatch", recipeIds: [ID] });
+    const t = (async () => new Response("bad gateway", { status: 502 })) as unknown as typeof fetch;
+    await expect(createHttpApi("", t).listRecipes()).rejects.toMatchObject({ status: 502, message: "bad gateway" });
+  });
   it("يرفض معرّفاً أو إصداراً غير صالح قبل أي طلب", async () => {
     const { api, calls } = fake();
     await expect(api.getRecipe("../admin/flags", 1)).rejects.toMatchObject({ status: 400 });
