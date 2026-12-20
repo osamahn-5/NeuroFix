@@ -1,0 +1,54 @@
+{
+  "id": "recipe.perf.power_plan_balanced",
+  "version": 1,
+  "problemIds": [
+    "perf.power_saver"
+  ],
+  "titleAr": "التبديل إلى خطة الطاقة المتوازنة",
+  "explanationAr": "خطة «توفير الطاقة» تخفض أداء المعالج لإطالة عمر البطارية. تعيد هذه الوصفة الجهاز إلى الخطة المتوازنة التي توفّق بين الأداء واستهلاك الطاقة.",
+  "risksAr": "قد يقل عمر البطارية قليلاً في الأجهزة المحمولة. يمكن التراجع وإعادة الخطة السابقة في أي وقت.",
+  "preconditions": [
+    {
+      "evidenceKind": "power.plan",
+      "where": [
+        {
+          "field": "scheme",
+          "op": "Eq",
+          "value": "PowerSaver"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "perf.set_power_plan",
+      "args": {
+        "scheme": "balanced"
+      }
+    }
+  ],
+  "verify": {
+    "metric": "power.saver_active",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "auto",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "internal",
+        "ref": "م1: لبنة مراجعة أمنياً",
+        "url": null
+      }
+    ],
+    "evidenceScore": null
+  }
+}

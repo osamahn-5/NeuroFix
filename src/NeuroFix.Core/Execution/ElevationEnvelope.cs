@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using NeuroFix.Core.Contracts;
 
 namespace NeuroFix.Core.Execution;
@@ -34,7 +35,7 @@ public sealed record ElevationResponse(
 /// تحويل رسائل المساعد من وإلى JSON. القراءة صارمة: أي خلل (حجم، حقل مجهول، مكرر، null، صيغة)
 /// يعيد <c>null</c> بدل رمي استثناء. المحتوى غير موثوق دائماً ويُعاد التحقق من الخطة بعد الفك.
 /// </summary>
-public static class ElevationEnvelope
+public static partial class ElevationEnvelope
 {
     /// <summary>الإصدار الوحيد المقبول حالياً.</summary>
     public const int CurrentVersion = 1;
@@ -44,6 +45,9 @@ public static class ElevationEnvelope
 
     private const int MaxIdLength = 64;
     private const int MaxKeyLength = 128;
+
+    /// <summary>الحد الأقصى لطول معرّف الوصفة (العقد 1).</summary>
+    public const int MaxRecipeIdLength = 80;
 
     private static readonly JsonSerializerOptions Options = CreateOptions();
 
@@ -140,6 +144,13 @@ public static class ElevationEnvelope
         return true;
     }
 
+    /// <summary>معرّف وصفة صالح: ≤ 80 حرفاً بنمط <c>^recipe(\.[a-z0-9_]+){2,4}$</c>.</summary>
+    public static bool IsValidRecipeId(string? recipeId) =>
+        recipeId is { Length: > 0 and <= MaxRecipeIdLength } && RecipeIdPattern().IsMatch(recipeId);
+
+    [GeneratedRegex("\\Arecipe(\\.[a-z0-9_]+){2,4}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex RecipeIdPattern();
+
     private static bool IsWithinSize(string? json)
     {
         if (json is null || json.Length > MaxBytes)
@@ -172,6 +183,12 @@ public static class ElevationEnvelope
             return null;
         }
 
+        // RecipeId اختياري: غيابه أو null مقبول، وإلا يجب أن يطابق صيغة معرّف الوصفة.
+        if (plan.RecipeId is not null && !IsValidRecipeId(plan.RecipeId))
+        {
+            return null;
+        }
+
         var steps = new FixStep[plan.Steps.Count];
         for (var i = 0; i < steps.Length; i++)
         {
@@ -195,7 +212,7 @@ public static class ElevationEnvelope
 
         return new ElevationRequest(
             r.Version,
-            new FixPlan(plan.Id, Array.AsReadOnly(steps), plan.ReasonKey),
+            new FixPlan(plan.Id, Array.AsReadOnly(steps), plan.ReasonKey, plan.RecipeId),
             r.RequestId);
     }
 

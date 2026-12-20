@@ -1,0 +1,60 @@
+{
+  "id": "recipe.perf.clean_user_temp",
+  "version": 1,
+  "problemIds": [
+    "perf.disk_full",
+    "perf.temp_large"
+  ],
+  "titleAr": "تنظيف الملفات المؤقتة للمستخدم",
+  "explanationAr": "تتراكم في مجلد الملفات المؤقتة الخاص بحسابك ملفات تتركها البرامج بعد انتهاء عملها. تحذف هذه الوصفة ما لا يستخدمه أي برنامج حالياً لتحرير مساحة على القرص.",
+  "risksAr": "لا يمكن استرجاع الملفات المحذوفة، لكنها ملفات مؤقتة لا تحتاجها البرامج. تُتخطّى الملفات المفتوحة حالياً.",
+  "preconditions": [
+    {
+      "evidenceKind": "temp.size",
+      "where": [
+        {
+          "field": "scope",
+          "op": "Eq",
+          "value": "user_temp"
+        },
+        {
+          "field": "bytes",
+          "op": "Gte",
+          "value": "104857600"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "perf.clean_temp",
+      "args": {
+        "scope": "user"
+      }
+    }
+  ],
+  "verify": {
+    "metric": "temp.user_mb",
+    "direction": "LowerIsBetter",
+    "threshold": 0.9
+  },
+  "rollbackPolicy": "none",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "internal",
+        "ref": "م1: لبنة مراجعة أمنياً",
+        "url": null
+      }
+    ],
+    "evidenceScore": null
+  }
+}
