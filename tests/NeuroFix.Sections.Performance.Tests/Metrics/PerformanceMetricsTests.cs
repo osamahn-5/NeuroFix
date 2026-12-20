@@ -3,6 +3,7 @@ using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Measurement;
 using NeuroFix.Sections.Performance.Metrics;
 using NeuroFix.Sections.Performance.Scanners;
+using NeuroFix.Sections.Performance.Tests.Scanners;
 
 namespace NeuroFix.Sections.Performance.Tests.Metrics;
 
