@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/lab/">
+    <Project Path="lab/NeuroFix.Lab/NeuroFix.Lab.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/NeuroFix.App/NeuroFix.App.csproj">
       <Platform Project="x64" />
@@ -17,6 +20,7 @@
     <Project Path="tests/NeuroFix.Core.Tests/NeuroFix.Core.Tests.csproj" />
     <Project Path="tests/NeuroFix.Data.Tests/NeuroFix.Data.Tests.csproj" />
     <Project Path="tests/NeuroFix.Elevated.Tests/NeuroFix.Elevated.Tests.csproj" />
+    <Project Path="tests/NeuroFix.Lab.Tests/NeuroFix.Lab.Tests.csproj" />
     <Project Path="tests/NeuroFix.PackSigner.Tests/NeuroFix.PackSigner.Tests.csproj" />
     <Project Path="tests/NeuroFix.Presentation.Tests/NeuroFix.Presentation.Tests.csproj" />
     <Project Path="tests/NeuroFix.Sections.Performance.Tests/NeuroFix.Sections.Performance.Tests.csproj" />
