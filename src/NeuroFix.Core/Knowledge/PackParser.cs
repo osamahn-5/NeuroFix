@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using NeuroFix.Core.Contracts;
 using NeuroFix.Core.Diagnosis;
+using NeuroFix.Core.Recipes;
 
 namespace NeuroFix.Core.Knowledge;
 
@@ -76,7 +78,8 @@ internal static class PackParser
             return PackRejectReason.Malformed;
         }
 
-        var recipes = new List<JsonElement>();
+        // الوصفات بنفس المحلّل الصارم (inPack: true). وصفة واحدة معطوبة أو معرّف مكرر = الحزمة كلها مرفوضة.
+        var recipes = new List<Recipe>();
         if (root.TryGetProperty("recipes", out var recipesEl))
         {
             if (recipesEl.ValueKind != JsonValueKind.Array)
@@ -84,9 +87,17 @@ internal static class PackParser
                 return PackRejectReason.Malformed;
             }
 
+            var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var r in recipesEl.EnumerateArray())
             {
-                recipes.Add(r.Clone()); // مستقلة عن المستند الذي سيُتخلَّص منه
+                if (RecipeParser.TryParse(r, inPack: true, out var recipe) != RecipeRejectReason.None
+                    || recipe is null
+                    || !ids.Add(recipe.Id))
+                {
+                    return PackRejectReason.Malformed;
+                }
+
+                recipes.Add(recipe);
             }
         }
 

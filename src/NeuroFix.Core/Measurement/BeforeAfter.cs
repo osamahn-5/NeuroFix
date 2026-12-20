@@ -64,8 +64,17 @@ public static class BeforeAfter
         return values;
     }
 
-    public static Comparison Compare(Metric m, IReadOnlyList<double> before, IReadOnlyList<double> after)
+    public static Comparison Compare(Metric m, IReadOnlyList<double> before, IReadOnlyList<double> after) =>
+        Compare(m, before, after, Threshold);
+
+    /// <summary>نفس الحكم بعتبة خاصة (عتبة الوصفة). العتبة يجب أن تكون بين 0 و1 (حصرياً).</summary>
+    public static Comparison Compare(Metric m, IReadOnlyList<double> before, IReadOnlyList<double> after, double threshold)
     {
+        if (!double.IsFinite(threshold) || threshold <= 0 || threshold >= 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(threshold), threshold, "Threshold must be in (0, 1).");
+        }
+
         ArgumentNullException.ThrowIfNull(m);
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
@@ -85,11 +94,11 @@ public static class BeforeAfter
         var improvement = m.Direction == Direction.LowerIsBetter ? -ratio : ratio;
 
         Verdict verdict;
-        if (improvement >= Threshold)
+        if (improvement >= threshold)
         {
             verdict = Verdict.Improved;
         }
-        else if (improvement <= -Threshold && after.All(a => IsWorse(m.Direction, a, medBefore)))
+        else if (improvement <= -threshold && after.All(a => IsWorse(m.Direction, a, medBefore)))
         {
             verdict = Verdict.Worse;
         }

@@ -166,7 +166,10 @@ public sealed class KnowledgeStoreTests : IDisposable
 
         Assert.Equal(1, baseline.Format);
         Assert.True(baseline.Version >= 1);
-        Assert.Empty(baseline.Recipes);
+        Assert.Equal(
+            ["recipe.perf.clean_system_temp", "recipe.perf.clean_user_temp", "recipe.perf.disable_startup_machine",
+             "recipe.perf.disable_startup_user", "recipe.perf.power_plan_balanced"],
+            baseline.Recipes.Select(r => r.Id));
         Assert.Empty(baseline.Suspended.BrickIds);
         Assert.Empty(baseline.Suspended.RecipeIds);
         Assert.Equal(5, baseline.Rules.Count);
