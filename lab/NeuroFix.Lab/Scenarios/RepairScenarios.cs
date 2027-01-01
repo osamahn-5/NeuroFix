@@ -503,25 +503,25 @@ internal static partial class HyperVTimeSync
 }
 
 /// <summary>
-/// <c>recipe.repair.update_components</c>: إفساد قاعدة بيانات Windows Update (DataStore.edb) ببيانات عشوائية بعد حفظ نسخة منها،
-/// ثم بحث فعلي عن التحديثات ثلاث مرات ليسجّل ويندوز أحداث فشل حقيقية. إن نجح البحث رغم الإفساد (إصلاح ذاتي) فالحقن غير ممكن.
-/// التنظيف يعيد القاعدة الأصلية، ويحذف مجلدات .nfbak/.nfnew التي أنشأها الإصلاح (جهاز المختبر مؤقت)، ويعيد الخدمات.
+/// <c>recipe.repair.update_components</c>: ويندوز يصلح قاعدة DataStore التالفة ذاتياً (ثبت في المختبر)، لذلك نفتعل عطلاً
+/// لا يصلحه: نُبعد مجلد DataStore جانباً (اسم خاص بالمختبر) ونضع مكانه **ملفاً** للقراءة فقط بالاسم نفسه، فيتعذّر على
+/// Windows Update إنشاء قاعدته ويفشل البحث فعلياً. إعادة الضبط تنشئ SoftwareDistribution جديداً فيزول العطل.
+/// التنظيف يعيد المجلد الأصلي ويحذف ما أنشأه الإصلاح من .nf* (جهاز المختبر مؤقت) ويعيد الخدمات.
 /// </summary>
 public sealed class UpdateComponentsScenario : ILabScenario
 {
     private static readonly string[] Services = ["wuauserv", "BITS", "CryptSvc"];
     private static readonly TimeSpan ScanTimeout = TimeSpan.FromMinutes(6);
+    private const string LabAside = "DataStore.nflab";
     private readonly ServiceControl _services = new();
     private readonly Sections.Repair.Updates.UpdateScanProbe _probe = new();
     private readonly Dictionary<string, ServiceSnapshot> _original = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string _backupCopy = Path.Combine(Path.GetTempPath(), "nf-lab-datastore.edb");
-    private byte[]? _corruptHash;
-    private bool _hadDataStore;
 
     public string RecipeId => "recipe.repair.update_components";
 
-    private static string DataStoreFile() =>
-        Path.Combine(Sections.Repair.Updates.UpdateComponentPaths.SoftwareDistribution()!, "DataStore", "DataStore.edb");
+    private static string Sd() => Sections.Repair.Updates.UpdateComponentPaths.SoftwareDistribution()!;
+
+    private static string Blocker() => Path.Combine(Sd(), "DataStore");
 
     public Task InjectAsync(CancellationToken ct)
     {
@@ -545,24 +545,20 @@ public sealed class UpdateComponentsScenario : ILabScenario
         }
 
         var stop = _services.StopService("wuauserv", TimeSpan.FromSeconds(60));
-        var file = DataStoreFile();
-        Console.WriteLine("lab-diag update: wuauserv=" + _services.Query("wuauserv") + " stop=" + stop + " datastore=" + File.Exists(file));
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            _hadDataStore = File.Exists(file);
-            if (_hadDataStore)
+            Directory.CreateDirectory(Sd());
+            if (Directory.Exists(Blocker()))
             {
-                File.Copy(file, _backupCopy, overwrite: true);
+                Directory.Move(Blocker(), Path.Combine(Sd(), LabAside));
             }
 
-            var garbage = System.Security.Cryptography.RandomNumberGenerator.GetBytes(1024 * 1024);
-            File.WriteAllBytes(file, garbage);
-            _corruptHash = System.Security.Cryptography.SHA256.HashData(garbage);
+            File.WriteAllText(Blocker(), "neurofix lab blocker");
+            File.SetAttributes(Blocker(), FileAttributes.ReadOnly);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Console.WriteLine("lab-diag update: corrupt failed " + ex.GetType().Name + " " + ex.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
+            Console.WriteLine("lab-diag update: block failed stop=" + stop + " " + ex.GetType().Name);
             throw new InvalidOperationException("lab.inject_unsupported", ex);
         }
 
@@ -570,14 +566,13 @@ public sealed class UpdateComponentsScenario : ILabScenario
         for (var i = 0; i < 3; i++)
         {
             var r = _probe.TryScan(ScanTimeout, ct);
-            Console.WriteLine("lab-diag update: scan" + i + "=" + (r?.ToString() ?? "unavailable"));
+            Console.WriteLine("lab-diag update: scan" + i + "=" + (r?.ToString() ?? "unavailable") + " blocker=" + File.Exists(Blocker()));
             if (r == false)
             {
                 failures++;
             }
         }
 
-        Console.WriteLine("lab-diag update: failedScans=" + failures);
         if (failures < 3)
         {
             throw new InvalidOperationException("lab.inject_unsupported");
@@ -588,17 +583,12 @@ public sealed class UpdateComponentsScenario : ILabScenario
 
     public Task<bool> VerifyFixedAsync(CancellationToken ct)
     {
-        var sd = Sections.Repair.Updates.UpdateComponentPaths.SoftwareDistribution()!;
-        var backedUp = Directory.GetDirectories(Path.GetDirectoryName(sd)!, "SoftwareDistribution.nfbak-*").Length > 0;
+        var backedUp = Directory.GetDirectories(Path.GetDirectoryName(Sd())!, "SoftwareDistribution.nfbak-*").Length > 0;
         return Task.FromResult(backedUp && _probe.TryScan(ScanTimeout, ct) == true);
     }
 
-    public Task<bool> VerifyRolledBackAsync(CancellationToken ct)
-    {
-        var file = DataStoreFile();
-        return Task.FromResult(_corruptHash is not null && File.Exists(file)
-            && System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)).AsSpan().SequenceEqual(_corruptHash));
-    }
+    /// <summary>التراجع أعاد المجلد المعطوب: الملف الحاجز رجع مكانه.</summary>
+    public Task<bool> VerifyRolledBackAsync(CancellationToken ct) => Task.FromResult(File.Exists(Blocker()));
 
     public Task<bool> SideEffectsCleanAsync(CancellationToken ct) =>
         Task.FromResult(!_original.TryGetValue("CryptSvc", out var c)
@@ -612,7 +602,7 @@ public sealed class UpdateComponentsScenario : ILabScenario
         try
         {
             // إن بقي الأصل في نسخة .nfbak (لم يصل التشغيل إلى التراجع) نعيده مكانه أولاً.
-            foreach (var folder in new[] { Sections.Repair.Updates.UpdateComponentPaths.SoftwareDistribution()!, Sections.Repair.Updates.UpdateComponentPaths.Catroot2()! })
+            foreach (var folder in new[] { Sd(), Sections.Repair.Updates.UpdateComponentPaths.Catroot2()! })
             {
                 var backup = Directory.GetDirectories(Path.GetDirectoryName(folder)!, Path.GetFileName(folder) + ".nfbak-*").OrderDescending(StringComparer.Ordinal).FirstOrDefault();
                 if (backup is not null)
@@ -624,25 +614,23 @@ public sealed class UpdateComponentsScenario : ILabScenario
 
                     Directory.Move(backup, folder);
                 }
-            }
 
-            var file = DataStoreFile();
-            if (_hadDataStore && File.Exists(_backupCopy))
-            {
-                File.Copy(_backupCopy, file, overwrite: true);
-                File.Delete(_backupCopy);
-            }
-            else if (!_hadDataStore && File.Exists(file))
-            {
-                File.Delete(file);
-            }
-
-            foreach (var folder in new[] { Sections.Repair.Updates.UpdateComponentPaths.SoftwareDistribution()!, Sections.Repair.Updates.UpdateComponentPaths.Catroot2()! })
-            {
                 foreach (var extra in Directory.GetDirectories(Path.GetDirectoryName(folder)!, Path.GetFileName(folder) + ".nf*-*"))
                 {
                     Directory.Delete(extra, recursive: true);
                 }
+            }
+
+            if (File.Exists(Blocker()))
+            {
+                File.SetAttributes(Blocker(), FileAttributes.Normal);
+                File.Delete(Blocker());
+            }
+
+            var aside = Path.Combine(Sd(), LabAside);
+            if (Directory.Exists(aside))
+            {
+                Directory.Move(aside, Blocker());
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
