@@ -5,9 +5,9 @@ using NeuroFix.Sections.Repair.Updates;
 
 namespace NeuroFix.Sections.Repair.Tests;
 
-internal sealed class FakeEvents(IReadOnlyList<(int Id, DateTimeOffset At)>? events) : IUpdateEventSource
+internal sealed class FakeEvents(IReadOnlyList<UpdateEvent>? events) : IUpdateEventSource
 {
-    public IReadOnlyList<(int Id, DateTimeOffset At)>? Read(TimeSpan window) => events;
+    public IReadOnlyList<UpdateEvent>? Read(TimeSpan window) => events;
 }
 
 internal sealed class FakeProbe(params bool?[] results) : IUpdateScanProbe
@@ -21,18 +21,41 @@ public sealed class UpdateHealthTests
 {
     private static readonly DateTimeOffset T0 = new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
+    private static UpdateEvent E(int id, double hours, uint? code = null) => new(id, T0.AddHours(hours), code);
+
     [Fact]
-    public void Failures_are_counted_only_after_the_last_success()
+    public void Scan_failures_reset_on_scan_success_but_install_failures_do_not()
     {
-        var events = new[] { (20, T0), (25, T0.AddHours(1)), (26, T0.AddHours(2)), (25, T0.AddHours(3)), (31, T0.AddHours(4)), (99, T0.AddHours(5)) };
-        Assert.Equal(2, UpdateHealth.FailuresSinceLastSuccess(events));
-        Assert.Equal(0, UpdateHealth.FailuresSinceLastSuccess([(25, T0), (19, T0.AddMinutes(1))]));
+        var events = new[] { E(20, 0), E(25, 1), E(26, 2), E(25, 3), E(31, 4), E(99, 5) };
+        Assert.Equal(3, UpdateHealth.FailuresSinceLastSuccess(events)); // 20 قائم + 25 و31 بعد آخر 26
+        Assert.Equal(0, UpdateHealth.FailuresSinceLastSuccess([E(20, 0), E(19, 1)]));
     }
+
+    [Fact]
+    public void Network_errors_are_not_update_faults()
+    {
+        var offline = new[] { E(25, 0, 0x8024402C), E(25, 1, 0x80072EE7), E(31, 2, 0x80072EFD), E(25, 3, 0x80244022) };
+        Assert.Equal(0, UpdateHealth.FailuresSinceLastSuccess(offline));
+        Assert.Equal(1, UpdateHealth.FailuresSinceLastSuccess([E(25, 0, 0x80248007)]));
+    }
+
+    [Theory]
+    [InlineData("0x8024402C", 0x8024402Cu)]
+    [InlineData(unchecked((int)0x80070002), 0x80070002u)]
+    public void Error_code_parsing_is_strict(object value, uint expected) =>
+        Assert.Equal(expected, UpdateEventSource.ParseErrorCode(value));
+
+    [Theory]
+    [InlineData("8024402C")]
+    [InlineData("0xZZ")]
+    [InlineData("0x123456789")]
+    [InlineData(null)]
+    public void Malformed_error_codes_are_ignored(object? value) => Assert.Null(UpdateEventSource.ParseErrorCode(value));
 
     [Fact]
     public void Order_is_by_time_not_by_arrival()
     {
-        var events = new[] { (25, T0.AddHours(3)), (26, T0.AddHours(2)), (20, T0.AddHours(4)) };
+        var events = new[] { E(25, 3), E(26, 2), E(25, 4) };
         Assert.Equal(2, UpdateHealth.FailuresSinceLastSuccess(events));
     }
 
@@ -41,7 +64,7 @@ public sealed class UpdateHealthTests
     {
         var unknown = await new UpdateFailuresScanner(new FakeEvents(null), TimeProvider.System).CollectAsync(CancellationToken.None);
         Assert.Equal("false", unknown[0].Data["known"]);
-        var failing = await new UpdateFailuresScanner(new FakeEvents([(25, T0), (25, T0.AddMinutes(1)), (20, T0.AddMinutes(2))]), TimeProvider.System)
+        var failing = await new UpdateFailuresScanner(new FakeEvents([E(25, 0), E(25, 0.1), E(20, 0.2)]), TimeProvider.System)
             .CollectAsync(CancellationToken.None);
         Assert.Equal("3", failing[0].Data["failures"]);
         Assert.Equal(SectionId.Updates, failing[0].Section);
@@ -157,6 +180,35 @@ public sealed class ResetUpdateComponentsTests : IDisposable
         var result = await brick.ApplyAsync(new Dictionary<string, string> { ["path"] = "C:\\" }, CancellationToken.None);
         Assert.False(result.Succeeded);
         Assert.Empty(services.Calls);
+    }
+
+    [Fact]
+    public async Task Service_restart_failure_reverts_the_renames()
+    {
+        Directory.CreateDirectory(Sd);
+        var services = Services();
+        services.FailStartWith = ServiceOpResult.Timeout;
+        var brick = Brick(services);
+        _ = await brick.CaptureAsync(new Dictionary<string, string>(), CancellationToken.None);
+        var result = await brick.ApplyAsync(new Dictionary<string, string>(), CancellationToken.None);
+        Assert.False(result.Succeeded);
+        Assert.True(Directory.Exists(Sd));
+        Assert.Empty(Directory.GetDirectories(_root, "*.nfbak-*"));
+    }
+
+    [Fact]
+    public async Task Rollback_restores_running_state_but_never_start_types_from_the_snapshot()
+    {
+        Directory.CreateDirectory(Sd);
+        var services = Services();
+        var brick = Brick(services);
+        var snapshot = await brick.CaptureAsync(new Dictionary<string, string>(), CancellationToken.None);
+        Assert.True((await brick.ApplyAsync(new Dictionary<string, string>(), CancellationToken.None)).Succeeded);
+        var state = new Dictionary<string, string>(snapshot.State!) { ["CryptSvc"] = "Disabled|Running" };
+        var forged = snapshot with { State = state };
+        Assert.True((await brick.RollbackAsync(forged, CancellationToken.None)).Succeeded);
+        Assert.Equal(ServiceStartType.Automatic, services.Map["CryptSvc"].StartType);
+        Assert.Equal(ServiceRunState.Running, services.Map["CryptSvc"].State);
     }
 
     [Fact]

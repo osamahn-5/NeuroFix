@@ -398,7 +398,7 @@ describe("schema + admin views", () => {
       expect(parseRecipeText(text, true), name).toBeNull();
     }
     const lab = Object.entries(LAB_FILES);
-    expect(lab.length).toBe(13);
+    expect(lab.length).toBe(12);
     for (const [name, text] of lab) expect(parseRecipeText(text, false), name).not.toBeNull();
     // قوالب: حرفي أو عنصر نائب كامل فقط.
     const withArg = (v: string, forEach: boolean) =>

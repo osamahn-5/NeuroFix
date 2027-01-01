@@ -797,7 +797,6 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
                 "print" => EngineKeys.StepRestorePrint,
                 "audio" => EngineKeys.StepRestoreAudio,
                 "update" => EngineKeys.StepRestoreUpdate,
-                "installer" => EngineKeys.StepRestoreInstaller,
                 _ => EngineKeys.StepRestoreTime,
             }),
             RepairBrickIds.ClearPrintQueue => _text.Get(EngineKeys.StepClearPrintQueue),

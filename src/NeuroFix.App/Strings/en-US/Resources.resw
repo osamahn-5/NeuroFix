@@ -260,10 +260,8 @@
   <data name="Msg_fix_repair_time_resync_failed" xml:space="preserve"><value>Clock sync failed; check your internet connection</value></data>
   <data name="Cause_Repair_InstallerServiceDown" xml:space="preserve"><value>The Windows Installer service is disabled (program installs fail)</value></data>
   <data name="Cause_Repair_BluetoothServiceDown" xml:space="preserve"><value>The Bluetooth Support Service is disabled</value></data>
-  <data name="CauseAction_repair_installer_service_down" xml:space="preserve"><value>Restore the Windows Installer service to its default startup type.</value></data>
+  <data name="CauseAction_repair_installer_service_down" xml:space="preserve"><value>Open Services (services.msc), select Windows Installer and set the startup type to Manual. Windows prevents programs from changing this service automatically, so the app does not do it itself. If the change is denied, ask the device administrator.</value></data>
   <data name="CauseAction_repair_bluetooth_service_down" xml:space="preserve"><value>Open Services (services.msc), select Bluetooth Support Service, set the startup type to Manual and click Start. If the problem persists, update the Bluetooth driver from the manufacturer's website.</value></data>
-  <data name="CauseIfFixed_repair_installer_service_down" xml:space="preserve"><value>We check the service afterwards, and restore it if nothing improved.</value></data>
-  <data name="Step_RestoreInstaller" xml:space="preserve"><value>Restore the Windows Installer service</value></data>
   <data name="Cause_Repair_UpdateFailing" xml:space="preserve"><value>Windows Update keeps failing</value></data>
   <data name="CauseAction_repair_update_failing" xml:space="preserve"><value>Reset Windows Update components as Microsoft recommends: stop the services, rename the update folders, then restart them.</value></data>
   <data name="CauseIfFixed_repair_update_failing" xml:space="preserve"><value>We run a real update scan before and after and show the result, and we can put both folders back.</value></data>

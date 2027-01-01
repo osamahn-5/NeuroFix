@@ -260,10 +260,8 @@
   <data name="Msg_fix_repair_time_resync_failed" xml:space="preserve"><value>تعذّرت مزامنة الساعة؛ تأكد من الاتصال بالإنترنت</value></data>
   <data name="Cause_Repair_InstallerServiceDown" xml:space="preserve"><value>خدمة مثبّت ويندوز معطّلة (يفشل تثبيت البرامج)</value></data>
   <data name="Cause_Repair_BluetoothServiceDown" xml:space="preserve"><value>خدمة دعم البلوتوث معطّلة</value></data>
-  <data name="CauseAction_repair_installer_service_down" xml:space="preserve"><value>إعادة خدمة مثبّت ويندوز إلى نوع تشغيلها الافتراضي.</value></data>
+  <data name="CauseAction_repair_installer_service_down" xml:space="preserve"><value>افتح «الخدمات» (services.msc)، ثم «مثبّت ويندوز» (Windows Installer)، واجعل نوع التشغيل «يدوي». ويندوز يمنع البرامج من تغيير هذه الخدمة تلقائياً، لذلك لا ينفّذ التطبيق هذا بنفسه. إن رُفض التغيير فاطلب المساعدة من مسؤول الجهاز.</value></data>
   <data name="CauseAction_repair_bluetooth_service_down" xml:space="preserve"><value>افتح «الخدمات» (services.msc)، ثم «خدمة دعم البلوتوث»، واجعل نوع التشغيل «يدوي» ثم «بدء». إن استمرت المشكلة فحدّث تعريف البلوتوث من موقع الشركة المصنّعة.</value></data>
-  <data name="CauseIfFixed_repair_installer_service_down" xml:space="preserve"><value>نتحقق بعد التنفيذ من حالة الخدمة، ونعيدها كما كانت إن لم يتحسن شيء.</value></data>
-  <data name="Step_RestoreInstaller" xml:space="preserve"><value>استعادة خدمة مثبّت ويندوز</value></data>
   <data name="Cause_Repair_UpdateFailing" xml:space="preserve"><value>تحديث ويندوز يفشل باستمرار</value></data>
   <data name="CauseAction_repair_update_failing" xml:space="preserve"><value>إعادة ضبط مكوّنات التحديث كما توصي مايكروسوفت: إيقاف الخدمات وإعادة تسمية مجلدي التحديث ثم إعادة تشغيلها.</value></data>
   <data name="CauseIfFixed_repair_update_failing" xml:space="preserve"><value>نجري بحثاً فعلياً عن التحديثات قبل الإصلاح وبعده ونعرض النتيجة، ونستطيع إعادة المجلدين كما كانا.</value></data>

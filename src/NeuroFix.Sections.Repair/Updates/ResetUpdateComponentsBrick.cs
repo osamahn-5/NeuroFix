@@ -75,51 +75,66 @@ public sealed class ResetUpdateComponentsBrick : IFixBrick
             return Task.FromResult(new FixOutcome(false, RepairFixKeys.NotApplicable));
         }
 
-        var stopped = new List<string>();
-        foreach (var (name, snap) in before)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (IsRunning(snap!.State))
-            {
-                var stop = _services.StopService(name, RestoreServiceGroupBrick.OpTimeout);
-                if (stop != ServiceOpResult.Ok)
-                {
-                    RestartRunning(before);
-                    return Task.FromResult(new FixOutcome(false, RepairFixKeys.Of(stop)));
-                }
-
-                stopped.Add(name);
-            }
-        }
-
         var renamed = new List<(string From, string To)>();
-        foreach (var folder in _folders.Select(f => f()))
+        var failure = (string?)null;
+        try
         {
-            if (folder is null || !Directory.Exists(folder))
+            foreach (var (name, snap) in before)
             {
-                continue;
-            }
-
-            var target = folder + BackupInfix + stamp;
-            if (!TryRename(folder, target))
-            {
-                // نعيد ما غيّرناه في هذا الاستدعاء ثم نعيد الخدمات: لا تغييرات جزئية صامتة.
-                foreach (var (from, to) in Enumerable.Reverse(renamed))
+                ct.ThrowIfCancellationRequested();
+                if (IsRunning(snap!.State))
                 {
-                    _ = TryRename(to, from);
+                    var stop = _services.StopService(name, RestoreServiceGroupBrick.OpTimeout);
+                    if (stop != ServiceOpResult.Ok)
+                    {
+                        failure = RepairFixKeys.Of(stop);
+                        break;
+                    }
                 }
-
-                RestartRunning(before);
-                return Task.FromResult(new FixOutcome(false, RepairFixKeys.FolderLocked));
             }
 
-            renamed.Add((folder, target));
+            if (failure is null)
+            {
+                foreach (var folder in _folders.Select(f => f()))
+                {
+                    if (folder is null || !Directory.Exists(folder))
+                    {
+                        continue;
+                    }
+
+                    var target = folder + BackupInfix + stamp;
+                    if (!TryRename(folder, target))
+                    {
+                        failure = RepairFixKeys.FolderLocked;
+                        break;
+                    }
+
+                    renamed.Add((folder, target));
+                }
+            }
+        }
+        finally
+        {
+            // فشل أو إلغاء في المنتصف: نعيد الأسماء التي غيّرناها في هذا الاستدعاء، ثم نعيد الخدمات دائماً.
+            if (failure is not null || ct.IsCancellationRequested)
+            {
+                RevertRenames(renamed);
+            }
+
+            if (!RestartRunning(before) && failure is null && !ct.IsCancellationRequested)
+            {
+                // الخدمات لم تعد للعمل: لا نترك تغييراً بلا طريق رجوع — نعيد الأسماء ونحاول مجدداً.
+                _ = StopAll();
+                RevertRenames(renamed);
+                _ = RestartRunning(before);
+                failure = RepairFixKeys.ServiceTimeout;
+            }
         }
 
-        var restart = RestartRunning(before);
-        if (!restart)
+        ct.ThrowIfCancellationRequested();
+        if (failure is not null)
         {
-            return Task.FromResult(new FixOutcome(false, RepairFixKeys.ServiceTimeout));
+            return Task.FromResult(new FixOutcome(false, failure));
         }
 
         var details = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -158,49 +173,94 @@ public sealed class ResetUpdateComponentsBrick : IFixBrick
             states.Add((name, start, run));
         }
 
-        foreach (var name in ServiceOrder)
+        var restored = 0;
+        var locked = false;
+        try
         {
-            _ = _services.StopService(name, RestoreServiceGroupBrick.OpTimeout);
+            _ = StopAll();
+            foreach (var folder in _folders.Select(f => f()))
+            {
+                if (folder is null)
+                {
+                    continue;
+                }
+
+                var backup = folder + BackupInfix + stamp;
+                if (!Directory.Exists(backup))
+                {
+                    // مجلد لم يكن موجوداً وقت الإصلاح فلم تُعَد تسميته: لا شيء لإرجاعه.
+                    continue;
+                }
+
+                var aside = folder + NewInfix + stamp;
+                var movedAside = false;
+                if (Directory.Exists(folder))
+                {
+                    if (!TryRename(folder, aside))
+                    {
+                        locked = true;
+                        break;
+                    }
+
+                    movedAside = true;
+                }
+
+                if (!TryRename(backup, folder))
+                {
+                    // لا نترك الجهاز بلا مجلد: نعيد الجديد مكانه.
+                    if (movedAside)
+                    {
+                        _ = TryRename(aside, folder);
+                    }
+
+                    locked = true;
+                    break;
+                }
+
+                restored++;
+            }
+        }
+        finally
+        {
+            // نعيد حالة التشغيل فقط (Apply لا يغيّر نوع التشغيل، فلا نأخذه من لقطة غير موثوقة).
+            foreach (var (name, _, run) in states)
+            {
+                if (IsRunning(run))
+                {
+                    _ = _services.StartService(name, RestoreServiceGroupBrick.OpTimeout);
+                }
+            }
         }
 
-        var missing = false;
-        foreach (var folder in _folders.Select(f => f()))
+        if (locked)
         {
-            if (folder is null)
-            {
-                continue;
-            }
-
-            var backup = folder + BackupInfix + stamp;
-            if (!Directory.Exists(backup))
-            {
-                missing = true;
-                continue;
-            }
-
-            if (Directory.Exists(folder) && !TryRename(folder, folder + NewInfix + stamp))
-            {
-                return Task.FromResult(new FixOutcome(false, RepairFixKeys.FolderLocked));
-            }
-
-            if (!TryRename(backup, folder))
-            {
-                return Task.FromResult(new FixOutcome(false, RepairFixKeys.FolderLocked));
-            }
+            return Task.FromResult(new FixOutcome(false, RepairFixKeys.FolderLocked));
         }
 
-        foreach (var (name, start, run) in states)
-        {
-            _ = _services.SetStartType(name, start);
-            if (IsRunning(run))
-            {
-                _ = _services.StartService(name, RestoreServiceGroupBrick.OpTimeout);
-            }
-        }
-
-        return Task.FromResult(missing
+        return Task.FromResult(restored == 0
             ? new FixOutcome(false, RepairFixKeys.BackupMissing)
             : new FixOutcome(true, RepairFixKeys.UpdateResetReverted));
+    }
+
+    private bool StopAll()
+    {
+        var ok = true;
+        foreach (var name in ServiceOrder)
+        {
+            ok &= _services.StopService(name, RestoreServiceGroupBrick.OpTimeout) is ServiceOpResult.Ok or ServiceOpResult.NotFound;
+        }
+
+        return ok;
+    }
+
+    private static void RevertRenames(List<(string From, string To)> renamed)
+    {
+        foreach (var (from, to) in Enumerable.Reverse(renamed))
+        {
+            _ = TryRename(to, from);
+        }
+
+        renamed.Clear();
     }
 
     /// <summary>إعادة تسمية مجلد حقيقي (لا رابط) إلى اسم غير موجود في نفس المجلد الأب.</summary>

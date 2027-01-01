@@ -29,7 +29,7 @@ public enum ServiceRunState
 public sealed record RepairService(string Name, ServiceStartType DefaultStartType);
 
 /// <summary>مجموعة خدمات تخدم ميزة واحدة (الطباعة، الصوت...).</summary>
-public sealed record RepairServiceGroup(string Id, SectionId Section, IReadOnlyList<RepairService> Services);
+public sealed record RepairServiceGroup(string Id, SectionId Section, IReadOnlyList<RepairService> Services, bool DiagnoseOnly = false);
 
 /// <summary>
 /// القائمة المغلقة الوحيدة للخدمات التي يسمح نورو فيكس بتعديلها. لا يُقبل أي اسم خدمة من وصفة
@@ -63,14 +63,19 @@ public static class RepairServices
         ]),
         new(Time, SectionId.Network, [new("W32Time", ServiceStartType.Manual)]),
 
-        // Windows Installer: معطّلة = خطأ 1719 عند تثبيت أي برنامج MSI. افتراضيها يدوي (تعمل عند الطلب).
-        new(Installer, SectionId.Apps, [new("msiserver", ServiceStartType.Manual)]),
+        // تشخيص فقط (DiagnoseOnly): لا تقبلها لبنة الاستعادة.
+        // Windows Installer: معطّلة = خطأ 1719. ثبت في المختبر أن ويندوز يمنع المدير من تغيير نوع تشغيلها (AccessDenied).
+        new(Installer, SectionId.Apps, [new("msiserver", ServiceStartType.Manual)], DiagnoseOnly: true),
 
-        // دعم البلوتوث: تشخيص فقط حالياً (لا وصفة لأن أجهزة المختبر بلا بلوتوث).
-        new(Bluetooth, SectionId.Hardware, [new("bthserv", ServiceStartType.Manual)]),
+        // دعم البلوتوث: أجهزة المختبر بلا بلوتوث، فلا إصلاح آلي قبل اختباره.
+        new(Bluetooth, SectionId.Hardware, [new("bthserv", ServiceStartType.Manual)], DiagnoseOnly: true),
     ];
 
+    /// <summary>كل المجموعات (للفحص والقياس).</summary>
     public static IReadOnlyList<string> GroupIds { get; } = Groups.Select(g => g.Id).ToList();
+
+    /// <summary>المجموعات التي تقبلها لبنة الاستعادة (بلا مجموعات التشخيص فقط).</summary>
+    public static IReadOnlyList<string> FixableGroupIds { get; } = Groups.Where(g => !g.DiagnoseOnly).Select(g => g.Id).ToList();
 
     public static RepairServiceGroup? Find(string? groupId) =>
         Groups.FirstOrDefault(g => string.Equals(g.Id, groupId, StringComparison.Ordinal));

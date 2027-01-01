@@ -283,9 +283,7 @@
           "weight": 0.5
         }
       ],
-      "suggestedBrickIds": [
-        "repair.restore_service_group"
-      ]
+      "suggestedBrickIds": []
     },
     {
       "id": "repair.bluetooth_service_down",

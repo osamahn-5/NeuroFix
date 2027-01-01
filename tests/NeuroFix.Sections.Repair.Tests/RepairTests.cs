@@ -346,7 +346,9 @@ public sealed class RestoreServiceGroupTests
         Assert.Equal(FixLevel.Medium, brick.Level);
         var spec = Assert.Single(brick.Parameters);
         Assert.Equal(ParamType.Enum, spec.Type);
-        Assert.Equal(RepairServices.GroupIds, spec.AllowedValues);
+        Assert.Equal(RepairServices.FixableGroupIds, spec.AllowedValues);
+        Assert.DoesNotContain(RepairServices.Installer, spec.AllowedValues!);
+        Assert.DoesNotContain(RepairServices.Bluetooth, spec.AllowedValues!);
     }
 }
 

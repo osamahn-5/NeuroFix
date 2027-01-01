@@ -60,6 +60,14 @@ public abstract class ServiceGroupScenario : ILabScenario
             throw new InvalidOperationException("lab.inject_unsupported");
         }
 
+        // الخلل يجب أن يثبت: بعض خدمات ويندوز (مثل Windows Update Medic) تعيد تفعيل ما عُطّل.
+        Thread.Sleep(TimeSpan.FromSeconds(5));
+        if (!IsTarget(ServiceStartType.Disabled, mustRun: false))
+        {
+            Console.WriteLine("lab-diag service " + _target + ": re-enabled by Windows within 5s -> " + _services.Query(_target));
+            throw new InvalidOperationException("lab.inject_unsupported");
+        }
+
         return Task.CompletedTask;
     }
 
@@ -129,9 +137,6 @@ public sealed class AudioServiceScenario() : ServiceGroupScenario("recipe.repair
 
 /// <summary><c>recipe.repair.update_services</c>: تعطيل خدمة Windows Update وإيقافها.</summary>
 public sealed class UpdateServicesScenario() : ServiceGroupScenario("recipe.repair.update_services", RepairServices.Update, "wuauserv");
-
-/// <summary><c>recipe.repair.installer_service</c>: تعطيل Windows Installer وإيقافها.</summary>
-public sealed class InstallerServiceScenario() : ServiceGroupScenario("recipe.repair.installer_service", RepairServices.Installer, "msiserver");
 
 /// <summary><c>recipe.repair.time_service</c>: تعطيل Windows Time وإيقافها.</summary>
 public sealed class TimeServiceScenario() : ServiceGroupScenario("recipe.repair.time_service", RepairServices.Time, "W32Time");
@@ -539,23 +544,34 @@ public sealed class UpdateComponentsScenario : ILabScenario
             _ = _services.SetStartType("wuauserv", ServiceStartType.Manual);
         }
 
-        _ = _services.StopService("wuauserv", TimeSpan.FromSeconds(60));
+        var stop = _services.StopService("wuauserv", TimeSpan.FromSeconds(60));
         var file = DataStoreFile();
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        _hadDataStore = File.Exists(file);
-        if (_hadDataStore)
+        Console.WriteLine("lab-diag update: wuauserv=" + _services.Query("wuauserv") + " stop=" + stop + " datastore=" + File.Exists(file));
+        try
         {
-            File.Copy(file, _backupCopy, overwrite: true);
-        }
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            _hadDataStore = File.Exists(file);
+            if (_hadDataStore)
+            {
+                File.Copy(file, _backupCopy, overwrite: true);
+            }
 
-        var garbage = System.Security.Cryptography.RandomNumberGenerator.GetBytes(1024 * 1024);
-        File.WriteAllBytes(file, garbage);
-        _corruptHash = System.Security.Cryptography.SHA256.HashData(garbage);
+            var garbage = System.Security.Cryptography.RandomNumberGenerator.GetBytes(1024 * 1024);
+            File.WriteAllBytes(file, garbage);
+            _corruptHash = System.Security.Cryptography.SHA256.HashData(garbage);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine("lab-diag update: corrupt failed " + ex.GetType().Name + " " + ex.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
+            throw new InvalidOperationException("lab.inject_unsupported", ex);
+        }
 
         var failures = 0;
         for (var i = 0; i < 3; i++)
         {
-            if (_probe.TryScan(ScanTimeout, ct) == false)
+            var r = _probe.TryScan(ScanTimeout, ct);
+            Console.WriteLine("lab-diag update: scan" + i + "=" + (r?.ToString() ?? "unavailable"));
+            if (r == false)
             {
                 failures++;
             }

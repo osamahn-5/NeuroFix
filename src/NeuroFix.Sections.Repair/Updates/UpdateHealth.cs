@@ -7,23 +7,47 @@ using NeuroFix.Sections.Repair.Scanners;
 
 namespace NeuroFix.Sections.Repair.Updates;
 
+/// <summary>حدث تحديث: المعرّف والوقت ورمز الخطأ الرقمي إن وُجد (لا نصوص رسائل: بيانات غير موثوقة ولا حاجة لها).</summary>
+public readonly record struct UpdateEvent(int Id, DateTimeOffset At, uint? ErrorCode = null);
+
 /// <summary>
-/// قراءة سجل «عميل تحديث ويندوز» بمعرّفات الأحداث فقط (لا نصوص رسائل: بيانات غير موثوقة ولا حاجة لها).
-/// فشل: 20 (فشل تثبيت)، 25 (فشل البحث عن تحديثات)، 31 (فشل تنزيل). نجاح: 19 (تثبيت ناجح)، 26 (بحث ناجح).
-/// نعدّ مرات الفشل منذ آخر نجاح خلال 14 يوماً: مشكلة قائمة، لا أثر قديم انحل.
+/// قراءة سجل «عميل تحديث ويندوز». فشل: 20 (تثبيت)، 25 (بحث)، 31 (تنزيل). نجاح: 19 (تثبيت)، 26 (بحث).
 /// </summary>
 public interface IUpdateEventSource
 {
-    /// <summary>أحداث (المعرّف، الوقت) خلال النافذة، أو null إن تعذّرت قراءة السجل.</summary>
-    IReadOnlyList<(int Id, DateTimeOffset At)>? Read(TimeSpan window);
+    /// <summary>أحداث خلال النافذة، أو null إن تعذّرت قراءة السجل.</summary>
+    IReadOnlyList<UpdateEvent>? Read(TimeSpan window);
 }
 
 public sealed class UpdateEventSource : IUpdateEventSource
 {
+    /// <summary>رمز الخطأ من أول خاصية: رقم أو نص سداسي صارم ("0x8024402C")؛ أي شيء آخر = لا رمز.</summary>
+    internal static uint? ParseErrorCode(object? value) => value switch
+    {
+        uint u => u,
+        int i => unchecked((uint)i),
+        long l when l is >= int.MinValue and <= uint.MaxValue => unchecked((uint)l),
+        string str when str.Length is > 2 and <= 10 && str.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            && uint.TryParse(str.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var h) => h,
+        _ => null,
+    };
+
+    private static uint? ErrorCodeOf(EventRecord e)
+    {
+        try
+        {
+            return e.Id is 20 or 25 or 31 && e.Properties.Count > 0 ? ParseErrorCode(e.Properties[0].Value) : null;
+        }
+        catch (EventLogException)
+        {
+            return null;
+        }
+    }
+
     public const string LogName = "Microsoft-Windows-WindowsUpdateClient/Operational";
     internal const int MaxEvents = 5000;
 
-    public IReadOnlyList<(int Id, DateTimeOffset At)>? Read(TimeSpan window)
+    public IReadOnlyList<UpdateEvent>? Read(TimeSpan window)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -34,15 +58,17 @@ public sealed class UpdateEventSource : IUpdateEventSource
         var xpath = "*[System[(EventID=19 or EventID=20 or EventID=25 or EventID=26 or EventID=31) and TimeCreated[timediff(@SystemTime) <= " + ms + "]]]";
         try
         {
-            var list = new List<(int, DateTimeOffset)>();
-            using var reader = new EventLogReader(new EventLogQuery(LogName, PathType.LogName, xpath));
+            var list = new List<UpdateEvent>();
+
+            // الأحدث أولاً: إن امتلأ الحد نحتفظ بالأحداث الأحدث (الأهم للحكم).
+            using var reader = new EventLogReader(new EventLogQuery(LogName, PathType.LogName, xpath) { ReverseDirection = true });
             for (var e = reader.ReadEvent(); e is not null && list.Count < MaxEvents; e = reader.ReadEvent())
             {
                 using (e)
                 {
                     if (e.TimeCreated is { } t)
                     {
-                        list.Add((e.Id, new DateTimeOffset(t.ToUniversalTime(), TimeSpan.Zero)));
+                        list.Add(new UpdateEvent(e.Id, new DateTimeOffset(t.ToUniversalTime(), TimeSpan.Zero), ErrorCodeOf(e)));
                     }
                 }
             }
@@ -58,30 +84,40 @@ public sealed class UpdateEventSource : IUpdateEventSource
 
 public static class UpdateHealth
 {
+    /// <summary>أخطاء شبكة/اتصال (ليست عطلاً في مكوّنات التحديث): WU_E_PT_* (0x8024402x/0x8024401x) وWININET (0x80072Exx/0x80072Fxx).</summary>
+    public static bool IsNetworkError(uint code) =>
+        (code & 0xFFFFFFF0) is 0x80244020 or 0x80244010 or 0x80244000
+        || (code & 0xFFFFFF00) is 0x80072E00 or 0x80072F00;
+
     public const string EvidenceKind = "update.failures";
     public static readonly TimeSpan Window = TimeSpan.FromDays(14);
 
-    private static readonly HashSet<int> FailureIds = [20, 25, 31];
-    private static readonly HashSet<int> SuccessIds = [19, 26];
-
-    /// <summary>عدد مرات الفشل بعد آخر نجاح (بترتيب الوقت). المعرّفات الأخرى تُهمل.</summary>
-    public static int FailuresSinceLastSuccess(IEnumerable<(int Id, DateTimeOffset At)> events)
+    /// <summary>
+    /// إخفاقات قائمة: فشل التثبيت (20) بعد آخر تثبيت ناجح (19)، وفشل البحث/التنزيل (25/31) بعد آخر بحث ناجح (26).
+    /// نجاح البحث لا يصفّر إخفاقات التثبيت. أخطاء الشبكة لا تُحسب (جهاز غير متصل ليس عطلاً في التحديث).
+    /// </summary>
+    public static int FailuresSinceLastSuccess(IEnumerable<UpdateEvent> events)
     {
         ArgumentNullException.ThrowIfNull(events);
-        var count = 0;
-        foreach (var (id, _) in events.OrderBy(e => e.At))
+        var install = 0;
+        var scan = 0;
+        foreach (var e in events.OrderBy(e => e.At))
         {
-            if (SuccessIds.Contains(id))
+            if (e.ErrorCode is { } code && IsNetworkError(code))
             {
-                count = 0;
+                continue;
             }
-            else if (FailureIds.Contains(id))
+
+            switch (e.Id)
             {
-                count++;
+                case 19: install = 0; break;
+                case 20: install++; break;
+                case 26: scan = 0; break;
+                case 25 or 31: scan++; break;
             }
         }
 
-        return count;
+        return install + scan;
     }
 }
 
@@ -138,12 +174,12 @@ public sealed class UpdateScanProbe : IUpdateScanProbe
         }
     }
 
-    private static bool RunSearch()
+    private static bool? RunSearch()
     {
         var type = Type.GetTypeFromProgID("Microsoft.Update.Session");
         if (type is null)
         {
-            return false;
+            return null; // المكوّن غير متاح: «لا قياس»، لا «فشل».
         }
 
         try
@@ -157,9 +193,10 @@ public sealed class UpdateScanProbe : IUpdateScanProbe
             dynamic result = searcher.Search("IsInstalled=0 and Type='Software'");
             return (int)result.ResultCode == 2; // orcSucceeded
         }
-        catch (System.Runtime.InteropServices.COMException)
+        catch (System.Runtime.InteropServices.COMException ex)
         {
-            return false;
+            // انقطاع الشبكة أو الخادم ليس عطلاً في مكوّنات التحديث: «لا قياس» كي لا يظهر «تحسّن» كاذب لاحقاً.
+            return UpdateHealth.IsNetworkError(unchecked((uint)ex.HResult)) ? null : false;
         }
     }
 }

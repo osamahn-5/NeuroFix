@@ -70,7 +70,7 @@ public sealed class RestoreServiceGroupBrick : IFixBrick
         ArgumentNullException.ThrowIfNull(time);
         _services = services;
         _time = time;
-        Parameters = [new FixParameterSpec(GroupParam, ParamType.Enum, Required: true, AllowedValues: RepairServices.GroupIds)];
+        Parameters = [new FixParameterSpec(GroupParam, ParamType.Enum, Required: true, AllowedValues: RepairServices.FixableGroupIds)];
     }
 
     public string Id => RepairBrickIds.RestoreServiceGroup;
@@ -104,7 +104,7 @@ public sealed class RestoreServiceGroupBrick : IFixBrick
     {
         ArgumentNullException.ThrowIfNull(args);
         var validation = FixParameterValidator.Validate(Parameters, args);
-        if (!validation.IsValid || RepairServices.Find(args[GroupParam]) is not { } group)
+        if (!validation.IsValid || RepairServices.Find(args[GroupParam]) is not { DiagnoseOnly: false } group)
         {
             return Task.FromResult(new FixOutcome(false, validation.ErrorKey ?? FixErrorKeys.ParamNotAllowed));
         }
@@ -188,7 +188,7 @@ public sealed class RestoreServiceGroupBrick : IFixBrick
         if (!string.Equals(snapshot.BrickId, Id, StringComparison.Ordinal)
             || snapshot.State is null
             || !snapshot.State.TryGetValue(GroupParam, out var groupId)
-            || RepairServices.Find(groupId) is not { } group)
+            || RepairServices.Find(groupId) is not { DiagnoseOnly: false } group)
         {
             return Task.FromResult(new FixOutcome(false, PerformanceFixKeys.SnapshotInvalid));
         }
