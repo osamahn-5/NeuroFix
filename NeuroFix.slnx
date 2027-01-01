@@ -13,6 +13,7 @@
     <Project Path="src/NeuroFix.Elevated/NeuroFix.Elevated.csproj" />
     <Project Path="src/NeuroFix.Presentation/NeuroFix.Presentation.csproj" />
     <Project Path="src/NeuroFix.Sections.Performance/NeuroFix.Sections.Performance.csproj" />
+    <Project Path="src/NeuroFix.Sections.Repair/NeuroFix.Sections.Repair.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NeuroFix.Cloud.Tests/NeuroFix.Cloud.Tests.csproj" />
@@ -24,6 +25,7 @@
     <Project Path="tests/NeuroFix.PackSigner.Tests/NeuroFix.PackSigner.Tests.csproj" />
     <Project Path="tests/NeuroFix.Presentation.Tests/NeuroFix.Presentation.Tests.csproj" />
     <Project Path="tests/NeuroFix.Sections.Performance.Tests/NeuroFix.Sections.Performance.Tests.csproj" />
+    <Project Path="tests/NeuroFix.Sections.Repair.Tests/NeuroFix.Sections.Repair.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/NeuroFix.PackSigner/NeuroFix.PackSigner.csproj" />

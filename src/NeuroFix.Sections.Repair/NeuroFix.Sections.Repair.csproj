@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>NeuroFix.Sections.Repair</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NeuroFix.Core\NeuroFix.Core.csproj" />
+    <!-- مفاتيح الرسائل المشتركة (PerformanceFixKeys) من قسم الأداء. -->
+    <ProjectReference Include="..\NeuroFix.Sections.Performance\NeuroFix.Sections.Performance.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NeuroFix.Sections.Repair.Tests" />
+  </ItemGroup>
+</Project>
