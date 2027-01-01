@@ -21,6 +21,37 @@ public sealed class UpdateHealthTests
 {
     private static readonly DateTimeOffset T0 = new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
+    public UpdateHealthTests() => UpdateScanCache.Reset();
+
+    [Fact]
+    public async Task Deep_scan_collector_reports_a_real_failed_search()
+    {
+        var collector = new UpdateScanCollector(new FakeProbe(false), () => null, TimeProvider.System);
+        Assert.True(collector.DeepOnly);
+        var e = (await collector.CollectAsync(CancellationToken.None))[0];
+        Assert.Equal(UpdateHealth.EvidenceKind, e.Kind);
+        Assert.Equal("true", e.Data["known"]);
+        Assert.Equal("true", e.Data["failing"]);
+    }
+
+    [Fact]
+    public async Task Unavailable_search_is_no_verdict_and_is_not_cached()
+    {
+        var probe = new FakeProbe(null, false);
+        var first = (await new UpdateScanCollector(probe, () => null, TimeProvider.System).CollectAsync(CancellationToken.None))[0];
+        Assert.Equal("false", first.Data["known"]);
+        Assert.Equal("false", first.Data["failing"]);
+        Assert.Equal(1.0, await new UpdateScanSampler(probe, () => null).SampleAsync(CancellationToken.None));
+        Assert.Equal(2, probe.Calls);
+    }
+
+    [Fact]
+    public async Task Events_scanner_sets_failing_at_threshold()
+    {
+        var e = (await new UpdateFailuresScanner(new FakeEvents([E(25, 0), E(25, 1)]), TimeProvider.System).CollectAsync(CancellationToken.None))[0];
+        Assert.Equal("false", e.Data["failing"]);
+    }
+
     private static UpdateEvent E(int id, double hours, uint? code = null) => new(id, T0.AddHours(hours), code);
 
     [Fact]

@@ -90,6 +90,7 @@ public static class UpdateHealth
         || (code & 0xFFFFFF00) is 0x80072E00 or 0x80072F00;
 
     public const string EvidenceKind = "update.failures";
+    public const int FailureThreshold = 3;
     public static readonly TimeSpan Window = TimeSpan.FromDays(14);
 
     /// <summary>
@@ -138,8 +139,75 @@ public sealed class UpdateFailuresScanner(IUpdateEventSource source, TimeProvide
             "update.failures",
             time,
             ("known", RepairEvidence.Bool(known)),
-            ("failures", failures.ToString(CultureInfo.InvariantCulture)));
+            ("failures", failures.ToString(CultureInfo.InvariantCulture)),
+            ("failing", RepairEvidence.Bool(known && failures >= UpdateHealth.FailureThreshold)));
         return Task.FromResult<IReadOnlyList<Evidence>>([evidence]);
+    }
+}
+
+/// <summary>
+/// فحص عميق فقط: بحث فعلي عن التحديثات. ثبت في المختبر أن بعض الأعطال (قاعدة التحديث متعذّرة) تُفشل البحث
+/// دون أن يسجّل ويندوز حدث فشل، فالسجل وحده لا يكفي. الدليل من النوع نفسه (update.failures) بحقل failing،
+/// والقاعدة تأخذ أقوى دليل. أخطاء الشبكة = known=false (لا حكم).
+/// </summary>
+public sealed class UpdateScanCollector(IUpdateScanProbe probe, Func<DateTime?> distributionIdentity, TimeProvider time) : IRepairCollector
+{
+    public bool DeepOnly => true;
+
+    public Task<IReadOnlyList<Evidence>> CollectAsync(CancellationToken ct)
+    {
+        var ok = UpdateScanCache.Scan(probe, distributionIdentity(), ct);
+        var evidence = RepairEvidence.Create(
+            "update.scan",
+            SectionId.Updates,
+            UpdateHealth.EvidenceKind,
+            "update.scan",
+            time,
+            ("known", RepairEvidence.Bool(ok is not null)),
+            ("failing", RepairEvidence.Bool(ok == false)));
+        return Task.FromResult<IReadOnlyList<Evidence>>([evidence]);
+    }
+}
+
+/// <summary>
+/// نتيجة آخر بحث حقيقي مشتركة بين الفحص والقياس (البحث بطيء): صالحة 15 دقيقة ما دام مجلد SoftwareDistribution
+/// نفسه (وقت إنشائه). إعادة الضبط تنشئ مجلداً جديداً فيُجرى بحث جديد حتماً.
+/// </summary>
+internal static class UpdateScanCache
+{
+    private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan ScanTimeout = TimeSpan.FromMinutes(5);
+    private static readonly object Gate = new();
+    private static (Type Probe, DateTime? Identity, long At, bool Result)? _last;
+
+    public static bool? Scan(IUpdateScanProbe probe, DateTime? identity, CancellationToken ct)
+    {
+        var type = probe.GetType();
+        lock (Gate)
+        {
+            if (_last is { } hit && hit.Probe == type && hit.Identity == identity
+                && Environment.TickCount64 - hit.At < (long)CacheFor.TotalMilliseconds)
+            {
+                return hit.Result;
+            }
+        }
+
+        // «لا قياس» (null) لا يُخزَّن: المحاولة التالية تبحث من جديد.
+        var result = probe.TryScan(ScanTimeout, ct);
+        lock (Gate)
+        {
+            _last = result is { } r ? (type, identity, Environment.TickCount64, r) : null;
+        }
+
+        return result;
+    }
+
+    internal static void Reset()
+    {
+        lock (Gate)
+        {
+            _last = null;
+        }
     }
 }
 
@@ -209,10 +277,6 @@ public sealed class UpdateScanProbe : IUpdateScanProbe
 public sealed class UpdateScanSampler(IUpdateScanProbe probe, Func<DateTime?> distributionIdentity) : IMetricSampler
 {
     public const string Key = "update.scan_failing";
-    private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan ScanTimeout = TimeSpan.FromMinutes(10);
-    private readonly object _gate = new();
-    private (DateTime? Identity, long At, double Value)? _cached;
 
     public UpdateScanSampler()
         : this(new UpdateScanProbe(), DefaultIdentity)
@@ -223,23 +287,8 @@ public sealed class UpdateScanSampler(IUpdateScanProbe probe, Func<DateTime?> di
 
     public Task<double> SampleAsync(CancellationToken ct)
     {
-        var identity = distributionIdentity();
-        lock (_gate)
-        {
-            if (_cached is { } c && c.Identity == identity && Environment.TickCount64 - c.At < (long)CacheFor.TotalMilliseconds)
-            {
-                return Task.FromResult(c.Value);
-            }
-        }
-
-        var ok = probe.TryScan(ScanTimeout, ct) ?? throw new InvalidOperationException("metric.unavailable");
-        var value = ok ? 0.0 : 1.0;
-        lock (_gate)
-        {
-            _cached = (identity, Environment.TickCount64, value);
-        }
-
-        return Task.FromResult(value);
+        var ok = UpdateScanCache.Scan(probe, distributionIdentity(), ct) ?? throw new InvalidOperationException("metric.unavailable");
+        return Task.FromResult(ok ? 0.0 : 1.0);
     }
 
     internal static DateTime? DefaultIdentity()

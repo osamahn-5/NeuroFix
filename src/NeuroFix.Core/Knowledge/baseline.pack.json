@@ -325,9 +325,9 @@
         },
         {
           "evidenceKind": "update.failures",
-          "field": "failures",
-          "op": "Gte",
-          "value": "3",
+          "field": "failing",
+          "op": "Eq",
+          "value": "true",
           "weight": 0.5
         }
       ],

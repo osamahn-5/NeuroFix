@@ -562,16 +562,10 @@ public sealed class UpdateComponentsScenario : ILabScenario
             throw new InvalidOperationException("lab.inject_unsupported", ex);
         }
 
-        var failures = 0;
-        for (var i = 0; i < 3; i++)
-        {
-            var r = _probe.TryScan(ScanTimeout, ct);
-            Console.WriteLine("lab-diag update: scan" + i + "=" + (r?.ToString() ?? "unavailable") + " blocker=" + File.Exists(Blocker()));
-            if (r == false)
-            {
-                failures++;
-            }
-        }
+        // الخلل يجب أن يكون حقيقياً: بحث فعلي واحد يفشل (الكشف العميق في المحرك يعيد البحث بنفسه).
+        var r = _probe.TryScan(ScanTimeout, ct);
+        Console.WriteLine("lab-diag update: scan=" + (r?.ToString() ?? "unavailable") + " blocker=" + File.Exists(Blocker()));
+        var failures = r == false ? 1 : 0;
 
         // تشخيص مؤقت: ما يراه الكاشف في سجل الأحداث (معرّف/رمز فقط)، وكل معرّفات السجل الأخيرة.
         var seen = new Sections.Repair.Updates.UpdateEventSource().Read(TimeSpan.FromHours(1));
@@ -597,7 +591,7 @@ public sealed class UpdateComponentsScenario : ILabScenario
             Console.WriteLine("lab-diag update: log error " + ex.Message.Length);
         }
 
-        if (failures < 3)
+        if (failures < 1)
         {
             throw new InvalidOperationException("lab.inject_unsupported");
         }
