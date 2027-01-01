@@ -51,6 +51,7 @@ public static class EngineKeys
     public const string StepRestoreAudio = "Step_RestoreAudio";
     public const string StepRestoreUpdate = "Step_RestoreUpdate";
     public const string StepRestoreTime = "Step_RestoreTime";
+    public const string StepRestoreInstaller = "Step_RestoreInstaller";
     public const string StepClearPrintQueue = "Step_ClearPrintQueue";
     public const string StepResyncTime = "Step_ResyncTime";
     public const string StepDetailRestoreServices = "StepDetail_RestoreServices";
@@ -161,10 +162,12 @@ public static class EngineKeys
         "repair.update_services_down",
         "repair.time_service_down",
         "repair.clock_off",
+        "repair.installer_service_down",
+        "repair.bluetooth_service_down",
     ];
 
     /// <summary>القواعد التي لا يوجد لها إصلاح تلقائي (فلا نص «إن أصلحناه»).</summary>
-    public static IReadOnlyList<string> RulesWithoutFix { get; } = ["perf.memory_pressure"];
+    public static IReadOnlyList<string> RulesWithoutFix { get; } = ["perf.memory_pressure", "repair.bluetooth_service_down"];
 
     public static string CauseActionKey(string ruleId)
     {

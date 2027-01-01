@@ -14,7 +14,7 @@ public class LabStructureTests
         var recipes = LabRecipeLoader.LoadAll(RecipesDir());
         var scenarios = LabScenarioCatalog.CreateAll();
 
-        Assert.Equal(11, recipes.Count);
+        Assert.Equal(12, recipes.Count);
         Assert.Equal(recipes.Count, scenarios.Count);
         foreach (var file in recipes)
         {
@@ -68,7 +68,7 @@ public class LabStructureTests
     {
         // إنشاء السيناريوهات لا يكتب ولا يقرأ شيئاً من الجهاز؛ كل الأثر في InjectAsync بعد الحارس.
         var scenarios = LabScenarioCatalog.CreateAll();
-        Assert.Equal(11, scenarios.Select(s => s.RecipeId).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(12, scenarios.Select(s => s.RecipeId).Distinct(StringComparer.Ordinal).Count());
         Assert.False(Directory.Exists(Path.Combine(Path.GetTempPath(), "NeuroFixLab")));
     }
 }

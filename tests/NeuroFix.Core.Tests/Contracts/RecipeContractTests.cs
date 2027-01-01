@@ -21,6 +21,7 @@ public partial class RecipeContractTests
         "recipe.perf.power_plan_balanced",
         "recipe.repair.audio_service",
         "recipe.repair.clock_resync",
+        "recipe.repair.installer_service",
         "recipe.repair.print_queue",
         "recipe.repair.print_service",
         "recipe.repair.time_service",

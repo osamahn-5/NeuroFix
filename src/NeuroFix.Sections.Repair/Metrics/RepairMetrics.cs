@@ -11,6 +11,8 @@ public static class RepairMetricKeys
     public const string AudioServiceDown = "svc.audio_down";
     public const string UpdateServicesDown = "svc.update_down";
     public const string TimeServiceDown = "svc.time_down";
+    public const string InstallerServiceDown = "svc.installer_down";
+    public const string BluetoothServiceDown = "svc.bluetooth_down";
     public const string PrintStaleFiles = "print.stale_files";
     public const string TimeOffsetSeconds = "time.offset_s";
     public const string UnitFlag = "unit.flag";

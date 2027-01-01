@@ -1,0 +1,64 @@
+{
+  "id": "recipe.repair.installer_service",
+  "version": 1,
+  "problemIds": [
+    "repair.installer_service_down"
+  ],
+  "titleAr": "إعادة تفعيل خدمة مثبّت ويندوز",
+  "explanationAr": "خدمة «مثبّت ويندوز» (Windows Installer) معطّلة، فيفشل تثبيت البرامج وإزالتها برسالة «تعذّر الوصول إلى خدمة مثبّت ويندوز» (الخطأ 1719). تعيد هذه الوصفة الخدمة إلى نوع تشغيلها الافتراضي (يدوي يعمل عند الحاجة)، كما توصي مايكروسوفت.",
+  "risksAr": "إن كانت الخدمة معطّلة عمداً بسياسة مؤسستك فلا تطبّق الوصفة. لا تصلح ملفات المثبّت التالفة. يمكن التراجع وإعادة الخدمة إلى حالتها السابقة.",
+  "preconditions": [
+    {
+      "evidenceKind": "service.group",
+      "where": [
+        {
+          "field": "group",
+          "op": "Eq",
+          "value": "installer"
+        },
+        {
+          "field": "down",
+          "op": "Eq",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "repair.restore_service_group",
+      "args": {
+        "group": "installer"
+      }
+    }
+  ],
+  "verify": {
+    "metric": "svc.installer_down",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "auto",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "r1",
+        "ref": "Microsoft Support KB 324516: The Windows Installer service could not be accessed",
+        "url": "https://support.microsoft.com/kb/324516"
+      },
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn archive: Windows Installer Service Could Not Be Accessed",
+        "url": "https://learn.microsoft.com/en-gb/archive/blogs/win7/windows-installer-service-could-not-be-accessed"
+      }
+    ],
+    "evidenceScore": null
+  }
+}

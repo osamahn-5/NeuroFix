@@ -128,6 +128,9 @@ public sealed class AudioServiceScenario() : ServiceGroupScenario("recipe.repair
 /// <summary><c>recipe.repair.update_services</c>: تعطيل خدمة Windows Update وإيقافها.</summary>
 public sealed class UpdateServicesScenario() : ServiceGroupScenario("recipe.repair.update_services", RepairServices.Update, "wuauserv");
 
+/// <summary><c>recipe.repair.installer_service</c>: تعطيل Windows Installer وإيقافها.</summary>
+public sealed class InstallerServiceScenario() : ServiceGroupScenario("recipe.repair.installer_service", RepairServices.Installer, "msiserver");
+
 /// <summary><c>recipe.repair.time_service</c>: تعطيل Windows Time وإيقافها.</summary>
 public sealed class TimeServiceScenario() : ServiceGroupScenario("recipe.repair.time_service", RepairServices.Time, "W32Time");
 

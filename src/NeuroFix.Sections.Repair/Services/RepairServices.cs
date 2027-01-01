@@ -42,6 +42,8 @@ public static class RepairServices
     public const string Audio = "audio";
     public const string Update = "update";
     public const string Time = "time";
+    public const string Installer = "installer";
+    public const string Bluetooth = "bluetooth";
 
     public static IReadOnlyList<RepairServiceGroup> Groups { get; } =
     [
@@ -60,6 +62,12 @@ public static class RepairServices
             new("wuauserv", ServiceStartType.Manual),
         ]),
         new(Time, SectionId.Network, [new("W32Time", ServiceStartType.Manual)]),
+
+        // Windows Installer: معطّلة = خطأ 1719 عند تثبيت أي برنامج MSI. افتراضيها يدوي (تعمل عند الطلب).
+        new(Installer, SectionId.Apps, [new("msiserver", ServiceStartType.Manual)]),
+
+        // دعم البلوتوث: تشخيص فقط حالياً (لا وصفة لأن أجهزة المختبر بلا بلوتوث).
+        new(Bluetooth, SectionId.Hardware, [new("bthserv", ServiceStartType.Manual)]),
     ];
 
     public static IReadOnlyList<string> GroupIds { get; } = Groups.Select(g => g.Id).ToList();

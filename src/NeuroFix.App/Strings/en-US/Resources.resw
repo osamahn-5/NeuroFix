@@ -258,4 +258,10 @@
   <data name="Msg_fix_repair_time_resynced" xml:space="preserve"><value>Clock synced</value></data>
   <data name="Msg_fix_repair_time_service_disabled" xml:space="preserve"><value>The time service is disabled; enable it first</value></data>
   <data name="Msg_fix_repair_time_resync_failed" xml:space="preserve"><value>Clock sync failed; check your internet connection</value></data>
+  <data name="Cause_Repair_InstallerServiceDown" xml:space="preserve"><value>The Windows Installer service is disabled (program installs fail)</value></data>
+  <data name="Cause_Repair_BluetoothServiceDown" xml:space="preserve"><value>The Bluetooth Support Service is disabled</value></data>
+  <data name="CauseAction_repair_installer_service_down" xml:space="preserve"><value>Restore the Windows Installer service to its default startup type.</value></data>
+  <data name="CauseAction_repair_bluetooth_service_down" xml:space="preserve"><value>Open Services (services.msc), select Bluetooth Support Service, set the startup type to Manual and click Start. If the problem persists, update the Bluetooth driver from the manufacturer's website.</value></data>
+  <data name="CauseIfFixed_repair_installer_service_down" xml:space="preserve"><value>We check the service afterwards, and restore it if nothing improved.</value></data>
+  <data name="Step_RestoreInstaller" xml:space="preserve"><value>Restore the Windows Installer service</value></data>
 </root>

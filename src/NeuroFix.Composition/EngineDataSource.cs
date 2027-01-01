@@ -86,6 +86,8 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         RepairMetricKeys.AudioServiceDown,
         RepairMetricKeys.UpdateServicesDown,
         RepairMetricKeys.TimeServiceDown,
+        RepairMetricKeys.InstallerServiceDown,
+        RepairMetricKeys.BluetoothServiceDown,
         RepairMetricKeys.PrintStaleFiles,
         RepairMetricKeys.TimeOffsetSeconds,
     };
@@ -794,6 +796,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
                 "print" => EngineKeys.StepRestorePrint,
                 "audio" => EngineKeys.StepRestoreAudio,
                 "update" => EngineKeys.StepRestoreUpdate,
+                "installer" => EngineKeys.StepRestoreInstaller,
                 _ => EngineKeys.StepRestoreTime,
             }),
             RepairBrickIds.ClearPrintQueue => _text.Get(EngineKeys.StepClearPrintQueue),

@@ -258,4 +258,10 @@
   <data name="Msg_fix_repair_time_resynced" xml:space="preserve"><value>تمت مزامنة الساعة</value></data>
   <data name="Msg_fix_repair_time_service_disabled" xml:space="preserve"><value>خدمة الوقت معطّلة؛ أعد تفعيلها أولاً</value></data>
   <data name="Msg_fix_repair_time_resync_failed" xml:space="preserve"><value>تعذّرت مزامنة الساعة؛ تأكد من الاتصال بالإنترنت</value></data>
+  <data name="Cause_Repair_InstallerServiceDown" xml:space="preserve"><value>خدمة مثبّت ويندوز معطّلة (يفشل تثبيت البرامج)</value></data>
+  <data name="Cause_Repair_BluetoothServiceDown" xml:space="preserve"><value>خدمة دعم البلوتوث معطّلة</value></data>
+  <data name="CauseAction_repair_installer_service_down" xml:space="preserve"><value>إعادة خدمة مثبّت ويندوز إلى نوع تشغيلها الافتراضي.</value></data>
+  <data name="CauseAction_repair_bluetooth_service_down" xml:space="preserve"><value>افتح «الخدمات» (services.msc)، ثم «خدمة دعم البلوتوث»، واجعل نوع التشغيل «يدوي» ثم «بدء». إن استمرت المشكلة فحدّث تعريف البلوتوث من موقع الشركة المصنّعة.</value></data>
+  <data name="CauseIfFixed_repair_installer_service_down" xml:space="preserve"><value>نتحقق بعد التنفيذ من حالة الخدمة، ونعيدها كما كانت إن لم يتحسن شيء.</value></data>
+  <data name="Step_RestoreInstaller" xml:space="preserve"><value>استعادة خدمة مثبّت ويندوز</value></data>
 </root>

@@ -260,6 +260,56 @@
       "suggestedBrickIds": [
         "repair.resync_time"
       ]
+    },
+    {
+      "id": "repair.installer_service_down",
+      "section": "Apps",
+      "titleKey": "Cause_Repair_InstallerServiceDown",
+      "impact": "High",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "service.group",
+          "field": "group",
+          "op": "Eq",
+          "value": "installer",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "service.group",
+          "field": "down",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": [
+        "repair.restore_service_group"
+      ]
+    },
+    {
+      "id": "repair.bluetooth_service_down",
+      "section": "Hardware",
+      "titleKey": "Cause_Repair_BluetoothServiceDown",
+      "impact": "Medium",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "service.group",
+          "field": "group",
+          "op": "Eq",
+          "value": "bluetooth",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "service.group",
+          "field": "down",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": []
     }
   ],
   "recipes": [
