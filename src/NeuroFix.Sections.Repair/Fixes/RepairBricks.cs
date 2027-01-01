@@ -105,6 +105,7 @@ public sealed class RestoreServiceGroupBrick : IFixBrick
 
         var present = 0;
         var changed = 0;
+        var touched = new List<ServiceSnapshot>();
         foreach (var service in group.Services)
         {
             ct.ThrowIfCancellationRequested();
@@ -117,10 +118,11 @@ public sealed class RestoreServiceGroupBrick : IFixBrick
             present++;
             if (snapshot.StartType == ServiceStartType.Disabled)
             {
+                touched.Add(snapshot);
                 var set = _services.SetStartType(service.Name, service.DefaultStartType);
                 if (set != ServiceOpResult.Ok)
                 {
-                    return Task.FromResult(new FixOutcome(false, RepairFixKeys.Of(set)));
+                    return Task.FromResult(FailAndRevert(touched, set));
                 }
 
                 changed++;
@@ -129,10 +131,15 @@ public sealed class RestoreServiceGroupBrick : IFixBrick
             if (service.DefaultStartType == ServiceStartType.Automatic
                 && snapshot.State is not (ServiceRunState.Running or ServiceRunState.StartPending))
             {
+                if (!touched.Contains(snapshot))
+                {
+                    touched.Add(snapshot);
+                }
+
                 var start = _services.StartService(service.Name, OpTimeout);
                 if (start != ServiceOpResult.Ok)
                 {
-                    return Task.FromResult(new FixOutcome(false, RepairFixKeys.Of(start)));
+                    return Task.FromResult(FailAndRevert(touched, start));
                 }
 
                 changed++;
@@ -150,6 +157,23 @@ public sealed class RestoreServiceGroupBrick : IFixBrick
             ["changed"] = changed.ToString(CultureInfo.InvariantCulture),
         };
         return Task.FromResult(new FixOutcome(true, RepairFixKeys.ServicesRestored, details));
+    }
+
+    /// <summary>فشلت خطوة في منتصف المجموعة: نعيد ما غيّرناه في هذا الاستدعاء نفسه ثم نعيد الفشل (لا تغييرات جزئية صامتة).</summary>
+    private FixOutcome FailAndRevert(List<ServiceSnapshot> touched, ServiceOpResult failure)
+    {
+        for (var i = touched.Count - 1; i >= 0; i--)
+        {
+            var original = touched[i];
+            if (original.State is not (ServiceRunState.Running or ServiceRunState.StartPending))
+            {
+                _ = _services.StopService(original.Name, OpTimeout);
+            }
+
+            _ = _services.SetStartType(original.Name, original.StartType);
+        }
+
+        return new FixOutcome(false, RepairFixKeys.Of(failure));
     }
 
     public Task<FixOutcome> RollbackAsync(Snapshot snapshot, CancellationToken ct)
@@ -177,8 +201,9 @@ public sealed class RestoreServiceGroupBrick : IFixBrick
                 return Task.FromResult(new FixOutcome(false, PerformanceFixKeys.SnapshotInvalid));
             }
 
+            // لا نوقف إلا ما قد يكون الإصلاح شغّله (نوعه الافتراضي تلقائي)؛ الخدمات اليدوية يشغّلها ويندوز عند الحاجة ولا نمسّها.
             var wasRunning = runState is ServiceRunState.Running or ServiceRunState.StartPending;
-            if (!wasRunning)
+            if (!wasRunning && service.DefaultStartType == ServiceStartType.Automatic)
             {
                 var stop = _services.StopService(service.Name, OpTimeout);
                 if (stop is not (ServiceOpResult.Ok or ServiceOpResult.NotFound))
@@ -270,11 +295,14 @@ public sealed class ClearPrintQueueBrick : IFixBrick
             var stop = _services.StopService(Spooler, RestoreServiceGroupBrick.OpTimeout);
             if (stop != ServiceOpResult.Ok)
             {
+                // قد تتوقف الخدمة لاحقاً رغم انتهاء المهلة: نطلب تشغيلها كي لا تبقى الطباعة معطّلة.
+                _ = _services.StartService(Spooler, RestoreServiceGroupBrick.OpTimeout);
                 return Task.FromResult(new FixOutcome(false, RepairFixKeys.Of(stop)));
             }
         }
 
         int deleted;
+        var restart = ServiceOpResult.Ok;
         try
         {
             deleted = _deleteSpoolFiles(_spoolFolder, ct);
@@ -284,8 +312,14 @@ public sealed class ClearPrintQueueBrick : IFixBrick
             // الخدمة تعود لحالتها مهما حدث أثناء الحذف.
             if (wasRunning)
             {
-                _ = _services.StartService(Spooler, RestoreServiceGroupBrick.OpTimeout);
+                restart = _services.StartService(Spooler, RestoreServiceGroupBrick.OpTimeout);
             }
+        }
+
+        if (restart != ServiceOpResult.Ok)
+        {
+            // حُذفت المهام لكن الخدمة لم تعد للعمل: لا نعلن النجاح.
+            return Task.FromResult(new FixOutcome(false, RepairFixKeys.Of(restart)));
         }
 
         var details = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -298,47 +332,9 @@ public sealed class ClearPrintQueueBrick : IFixBrick
     public Task<FixOutcome> RollbackAsync(Snapshot snapshot, CancellationToken ct) =>
         Task.FromResult(new FixOutcome(false, ExecutionKeys.NotReversible));
 
-    /// <summary>
-    /// يحذف ملفات الطباعة فقط (.SPL/.SHD) المباشرة في الجذر: يُرفض جذر هو رابط رمزي، وتُتخطى الروابط،
-    /// ويُتحقق أن كل ملف أبوه المباشر هو الجذر نفسه قبل حذفه.
-    /// </summary>
-    internal static int DeleteSpoolFiles(string folder, CancellationToken ct)
-    {
-        var count = 0;
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        if (!Directory.Exists(root) || new DirectoryInfo(root).LinkTarget is not null)
-        {
-            return 0;
-        }
-
-        var options = new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        foreach (var path in Directory.EnumerateFiles(root, "*", options).Take(SpoolQueueScanner.MaxEntries).ToList())
-        {
-            ct.ThrowIfCancellationRequested();
-            var full = Path.GetFullPath(path);
-            if (!SpoolQueueScanner.IsSpoolFile(full)
-                || !string.Equals(Path.GetDirectoryName(full), root, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            try
-            {
-                File.Delete(full);
-                count++;
-            }
-            catch (IOException)
-            {
-                // ملف مقفول: يُتخطى.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // لا صلاحية: يُتخطى.
-            }
-        }
-
-        return count;
-    }
+    /// <summary>يحذف ملفات الطباعة فقط (.SPL/.SHD) المباشرة في الجذر عبر الحذف الآمن بالمقبض (يرفض الروابط ويتحقق من المسار الحقيقي).</summary>
+    internal static int DeleteSpoolFiles(string folder, CancellationToken ct) =>
+        SafeDeleter.DeleteMatchingFiles(folder, SpoolQueueScanner.IsSpoolFile, SpoolQueueScanner.MaxEntries, ct).DeletedFiles;
 }
 
 /// <summary>مشغّل أدوات نظام ثابتة — يُحقن للاختبار.</summary>
@@ -354,13 +350,17 @@ public interface ISystemToolRunner
 /// </summary>
 public sealed class SystemToolRunner : ISystemToolRunner
 {
+    /// <summary>الأدوات المسموح تشغيلها فقط (قائمة مغلقة).</summary>
+    private static readonly HashSet<string> AllowedTools = new(StringComparer.OrdinalIgnoreCase) { "w32tm.exe" };
+
     public int? Run(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(fileName);
         ArgumentNullException.ThrowIfNull(arguments);
         var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
         var full = Path.GetFullPath(fileName);
-        if (system.Length == 0
+        if (!AllowedTools.Contains(Path.GetFileName(full))
+            || system.Length == 0
             || !string.Equals(Path.GetDirectoryName(full), Path.TrimEndingDirectorySeparator(system), StringComparison.OrdinalIgnoreCase)
             || !File.Exists(full))
         {
@@ -379,6 +379,12 @@ public sealed class SystemToolRunner : ISystemToolRunner
         {
             info.ArgumentList.Add(argument);
         }
+
+        // لا نورّث بيئة المساعد (قد تحوي متغيرات يتحكم بها المستخدم مثل __COMPAT_LAYER)؛ نبقي الأساسي فقط.
+        var systemRoot = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        info.Environment.Clear();
+        info.Environment["SystemRoot"] = systemRoot;
+        info.Environment["windir"] = systemRoot;
 
         try
         {
@@ -414,9 +420,9 @@ public sealed class SystemToolRunner : ISystemToolRunner
         {
             process.Kill(entireProcessTree: true);
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException or NotSupportedException)
         {
-            // انتهت بالفعل.
+            // انتهت بالفعل أو تعذّر إنهاؤها؛ لا نرمي من داخل تسجيل الإلغاء.
         }
     }
 }

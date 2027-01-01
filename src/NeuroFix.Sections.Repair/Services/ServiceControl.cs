@@ -103,7 +103,9 @@ public sealed class ServiceControl : IServiceControl
             if (!ServiceNative.ControlService(svc, ServiceNative.ServiceControlStop, ref MemoryMarshal.GetReference(status)))
             {
                 var error = Marshal.GetLastPInvokeError();
-                if (error != ServiceNative.ErrorServiceNotActive)
+
+                // 1061: الخدمة في طور الإيقاف أصلاً (StopPending) — ننتظر التوقف بدل اعتباره فشلاً.
+                if (error is not (ServiceNative.ErrorServiceNotActive or ServiceNative.ErrorServiceCannotAcceptCtrl))
                 {
                     return MapError(error);
                 }
@@ -129,9 +131,14 @@ public sealed class ServiceControl : IServiceControl
         return svc.IsInvalid ? MapError(Marshal.GetLastPInvokeError()) : action(svc);
     }
 
+    /// <summary>
+    /// ينتظر الحالة المطلوبة بساعة رتيبة (لا تتأثر بتغيير ساعة النظام أثناء مزامنة الوقت).
+    /// إن عادت الخدمة إلى «متوقفة» أثناء انتظار التشغيل فقد فشل بدؤها: نخرج فوراً.
+    /// </summary>
     private static ServiceOpResult WaitFor(ServiceHandle svc, ServiceRunState target, TimeSpan timeout)
     {
-        var deadline = DateTime.UtcNow + timeout;
+        var started = Environment.TickCount64;
+        var sawPending = false;
         while (true)
         {
             var state = ServiceNative.QueryState(svc);
@@ -140,7 +147,16 @@ public sealed class ServiceControl : IServiceControl
                 return ServiceOpResult.Ok;
             }
 
-            if (DateTime.UtcNow >= deadline)
+            if (target == ServiceRunState.Running)
+            {
+                sawPending |= state == ServiceRunState.StartPending;
+                if (sawPending && state == ServiceRunState.Stopped)
+                {
+                    return ServiceOpResult.Failed;
+                }
+            }
+
+            if (Environment.TickCount64 - started >= (long)timeout.TotalMilliseconds)
             {
                 return ServiceOpResult.Timeout;
             }
@@ -189,6 +205,7 @@ internal static partial class ServiceNative
     internal const int ErrorServiceAlreadyRunning = 1056;
     internal const int ErrorServiceDoesNotExist = 1060;
     internal const int ErrorServiceNotActive = 1062;
+    internal const int ErrorServiceCannotAcceptCtrl = 1061;
     private const int ScStatusProcessInfo = 0;
     private const int MaxConfigBuffer = 64 * 1024;
 

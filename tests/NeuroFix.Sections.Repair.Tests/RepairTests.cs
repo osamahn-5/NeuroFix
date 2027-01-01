@@ -18,6 +18,8 @@ internal sealed class FakeServices : IServiceControl
 
     public ServiceOpResult FailStartWith { get; set; } = ServiceOpResult.Ok;
 
+    public string? FailSetFor { get; set; }
+
     public FakeServices Add(string name, ServiceStartType start, ServiceRunState state)
     {
         Map[name] = new ServiceSnapshot(name, start, state);
@@ -32,6 +34,11 @@ internal sealed class FakeServices : IServiceControl
         if (!Map.TryGetValue(name, out var s))
         {
             return ServiceOpResult.NotFound;
+        }
+
+        if (string.Equals(name, FailSetFor, StringComparison.OrdinalIgnoreCase))
+        {
+            return ServiceOpResult.AccessDenied;
         }
 
         Map[name] = s with { StartType = startType };
@@ -343,6 +350,72 @@ public sealed class RestoreServiceGroupTests
     }
 }
 
+public sealed class ReviewFixTests
+{
+    private static Dictionary<string, string> Args(string group) => new() { [RestoreServiceGroupBrick.GroupParam] = group };
+
+    [Fact]
+    public async Task Failure_mid_group_reverts_changes_made_in_the_same_call()
+    {
+        var fake = new FakeServices { FailSetFor = "BITS" }
+            .Add("CryptSvc", ServiceStartType.Disabled, ServiceRunState.Stopped)
+            .Add("BITS", ServiceStartType.Disabled, ServiceRunState.Stopped)
+            .Add("wuauserv", ServiceStartType.Manual, ServiceRunState.Stopped);
+        var result = await new RestoreServiceGroupBrick(fake, TimeProvider.System).ApplyAsync(Args("update"), CancellationToken.None);
+        Assert.False(result.Succeeded);
+        Assert.Equal(RepairFixKeys.AccessDenied, result.MessageKey);
+        Assert.Equal(new ServiceSnapshot("CryptSvc", ServiceStartType.Disabled, ServiceRunState.Stopped), fake.Map["CryptSvc"]);
+    }
+
+    [Fact]
+    public async Task Rollback_never_stops_manual_services_windows_started_on_demand()
+    {
+        var fake = new FakeServices()
+            .Add("CryptSvc", ServiceStartType.Automatic, ServiceRunState.Running)
+            .Add("BITS", ServiceStartType.Manual, ServiceRunState.Stopped)
+            .Add("wuauserv", ServiceStartType.Disabled, ServiceRunState.Stopped);
+        var brick = new RestoreServiceGroupBrick(fake, TimeProvider.System);
+        var snapshot = await brick.CaptureAsync(Args("update"), CancellationToken.None);
+        Assert.True((await brick.ApplyAsync(Args("update"), CancellationToken.None)).Succeeded);
+        fake.Add("BITS", ServiceStartType.Manual, ServiceRunState.Running); // ويندوز شغّلها عند الطلب
+        Assert.True((await brick.RollbackAsync(snapshot, CancellationToken.None)).Succeeded);
+        Assert.Equal(ServiceRunState.Running, fake.Map["BITS"].State);
+        Assert.Equal(ServiceStartType.Disabled, fake.Map["wuauserv"].StartType);
+    }
+
+    [Fact]
+    public async Task Print_queue_reports_failure_when_spooler_does_not_come_back()
+    {
+        var fake = new FakeServices { FailStartWith = ServiceOpResult.Timeout }.Add("Spooler", ServiceStartType.Automatic, ServiceRunState.Running);
+        var brick = new ClearPrintQueueBrick(fake, Path.GetTempPath(), TimeProvider.System, (_, _) => 3);
+        var result = await brick.ApplyAsync(new Dictionary<string, string>(), CancellationToken.None);
+        Assert.False(result.Succeeded);
+        Assert.Equal(RepairFixKeys.ServiceTimeout, result.MessageKey);
+    }
+
+    [Fact]
+    public void Unsynchronized_server_reply_is_rejected()
+    {
+        var packet = new byte[48];
+        packet[0] = 0xE4; // LI=3، VN=4، Mode=4
+        packet[1] = 2;
+        Assert.Null(SntpClient.ComputeOffset(packet, DateTime.UtcNow, DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Request_carries_nonce_not_the_device_clock()
+    {
+        byte[] nonce = [1, 2, 3, 4, 5, 6, 7, 8];
+        var request = SntpClient.BuildRequest(nonce);
+        Assert.Equal(nonce, request[40..48]);
+        Assert.All(request[1..40], b => Assert.Equal(0, b));
+    }
+
+    [Fact]
+    public void Runner_only_allows_w32tm() =>
+        Assert.Null(new SystemToolRunner().Run(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"), ["/c"], TimeSpan.FromSeconds(1), CancellationToken.None));
+}
+
 public sealed class PrintQueueTests
 {
     [Fact]
@@ -358,7 +431,9 @@ public sealed class PrintQueueTests
             var brick = new ClearPrintQueueBrick(fake, dir, TimeProvider.System);
             var result = await brick.ApplyAsync(new Dictionary<string, string>(), CancellationToken.None);
             Assert.True(result.Succeeded);
-            Assert.Equal("2", result.Details!["deletedFiles"]);
+
+            // الحذف الآمن بالمقبض يعمل على ويندوز فقط (على لينكس لا يحذف شيئاً أبداً): البناء الآلي على ويندوز يتحقق منه.
+            Assert.Equal(OperatingSystem.IsWindows() ? "2" : "0", result.Details!["deletedFiles"]);
             Assert.True(File.Exists(Path.Combine(dir, "keep.dat")));
             Assert.Equal(["stop:Spooler", "start:Spooler"], fake.Calls);
             Assert.Equal(ServiceRunState.Running, fake.Map["Spooler"].State);

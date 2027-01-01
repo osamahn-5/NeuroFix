@@ -228,7 +228,7 @@
   <data name="Cause_Repair_TimeServiceDown" xml:space="preserve"><value>The time service is disabled</value></data>
   <data name="Cause_Repair_ClockOff" xml:space="preserve"><value>The device clock is off</value></data>
   <data name="CauseAction_repair_print_service_down" xml:space="preserve"><value>Set the print service back to automatic and start it.</value></data>
-  <data name="CauseAction_repair_print_queue_stuck" xml:space="preserve"><value>Stop the print service, delete only the stuck job files, then start it again.</value></data>
+  <data name="CauseAction_repair_print_queue_stuck" xml:space="preserve"><value>Stop the print service, delete all pending job files (nothing else), then start it again.</value></data>
   <data name="CauseAction_repair_audio_service_down" xml:space="preserve"><value>Set both audio services back to automatic and start them.</value></data>
   <data name="CauseAction_repair_update_services_down" xml:space="preserve"><value>Restore the update services to their default startup type.</value></data>
   <data name="CauseAction_repair_time_service_down" xml:space="preserve"><value>Restore the time service to its default startup type.</value></data>
@@ -246,7 +246,7 @@
   <data name="Step_ClearPrintQueue" xml:space="preserve"><value>Clear stuck print jobs</value></data>
   <data name="Step_ResyncTime" xml:space="preserve"><value>Sync the device clock</value></data>
   <data name="StepDetail_RestoreServices" xml:space="preserve"><value>Restores the listed Windows services to their defaults. Requires administrator rights. Can be undone.</value></data>
-  <data name="StepDetail_ClearPrintQueue" xml:space="preserve"><value>Deletes only stuck job files; they cannot be recovered. Requires administrator rights.</value></data>
+  <data name="StepDetail_ClearPrintQueue" xml:space="preserve"><value>Deletes all pending print jobs (including recent ones); they cannot be recovered. Requires administrator rights.</value></data>
   <data name="StepDetail_ResyncTime" xml:space="preserve"><value>Requests a sync from the time server. Requires internet and administrator rights.</value></data>
   <data name="Msg_fix_repair_services_restored" xml:space="preserve"><value>Services restored to their defaults</value></data>
   <data name="Msg_fix_repair_services_reverted" xml:space="preserve"><value>Services returned to their previous state</value></data>

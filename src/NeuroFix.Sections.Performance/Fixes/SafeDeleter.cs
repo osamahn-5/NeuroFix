@@ -167,6 +167,127 @@ public sealed class SafeDeleter
         return new DeleteResult(deleted, freed, skipped);
     }
 
+    /// <summary>
+    /// يحذف الملفات المباشرة (بلا مجلدات فرعية) في <paramref name="root"/> التي يقبل <paramref name="isTarget"/> اسمها، بلا شرط عمر.
+    /// الحماية نفسها كـ <see cref="DeleteOldFiles"/>: جذر حقيقي لا رابط، فتح كل ملف بمقبض دون اتباع الروابط ودون مشاركة،
+    /// رفض المجلدات والروابط والروابط الصلبة، ثم التحقق من المسار الحقيقي للملف المفتوح فعلاً:
+    /// أبوه المباشر هو الجذر الحقيقي واسمه الحقيقي مقبول — ثم الحذف عبر المقبض نفسه.
+    /// يُستخدم لمسح طابور الطباعة (مجلد قد يكتب فيه المستخدم العادي، فلا يُوثق بأي مسار نصي).
+    /// </summary>
+    public static DeleteResult DeleteMatchingFiles(string root, Func<string, bool> isTarget, int maxEntries, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(isTarget);
+        if (!OperatingSystem.IsWindows() || !Path.IsPathFullyQualified(root))
+        {
+            return DeleteResult.Empty;
+        }
+
+        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        if (IsDriveOrShareRoot(fullRoot) || !Directory.Exists(fullRoot))
+        {
+            return DeleteResult.Empty;
+        }
+
+        var rootFinal = TryGetRootFinalPath(fullRoot);
+        if (rootFinal is null || IsDriveOrShareRoot(StripExtendedPrefix(rootFinal)))
+        {
+            return DeleteResult.Empty;
+        }
+
+        rootFinal = Path.TrimEndingDirectorySeparator(rootFinal);
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = false,
+            IgnoreInaccessible = true,
+            ReturnSpecialDirectories = false,
+            AttributesToSkip = FileAttributes.Directory | FileAttributes.ReparsePoint,
+        };
+
+        List<string> names;
+        try
+        {
+            names = Directory.EnumerateFiles(fullRoot, "*", options).Take(maxEntries).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return DeleteResult.Empty;
+        }
+
+        var deleted = 0;
+        long freed = 0;
+        var skipped = 0;
+        foreach (var path in names)
+        {
+            if (ct.IsCancellationRequested)
+            {
+                break;
+            }
+
+            if (!isTarget(Path.GetFileName(path)))
+            {
+                continue;
+            }
+
+            if (TryDeleteDirectChild(path, rootFinal, isTarget, out var size))
+            {
+                deleted++;
+                freed += size;
+            }
+            else
+            {
+                skipped++;
+            }
+        }
+
+        return new DeleteResult(deleted, freed, skipped);
+    }
+
+    private static bool TryDeleteDirectChild(string path, string rootFinal, Func<string, bool> isTarget, out long size)
+    {
+        size = 0;
+        using var handle = NativeMethods.CreateFile(
+            path,
+            NativeMethods.Delete | NativeMethods.FileReadAttributes,
+            0,
+            IntPtr.Zero,
+            NativeMethods.OpenExisting,
+            NativeMethods.FileFlagOpenReparsePoint,
+            IntPtr.Zero);
+
+        if (handle.IsInvalid || !NativeMethods.GetFileInformationByHandle(handle, out var info))
+        {
+            return false;
+        }
+
+        if ((info.FileAttributes & (NativeMethods.FileAttributeDirectory | NativeMethods.FileAttributeReparsePoint)) != 0
+            || info.NumberOfLinks != 1)
+        {
+            return false;
+        }
+
+        var finalPath = NativeMethods.TryGetFinalPath(handle);
+        if (finalPath is null
+            || !string.Equals(Path.GetDirectoryName(finalPath), rootFinal, StringComparison.OrdinalIgnoreCase)
+            || !isTarget(Path.GetFileName(finalPath)))
+        {
+            return false;
+        }
+
+        var disposition = new NativeMethods.FileDispositionInfo { DeleteFile = 1 };
+        if (!NativeMethods.SetFileInformationByHandle(
+                handle,
+                NativeMethods.FileDispositionInfoClass,
+                ref disposition,
+                (uint)Marshal.SizeOf<NativeMethods.FileDispositionInfo>()))
+        {
+            return false;
+        }
+
+        size = ((long)info.FileSizeHigh << 32) | info.FileSizeLow;
+        return true;
+    }
+
     private enum FileDeleteStatus
     {
         Deleted,

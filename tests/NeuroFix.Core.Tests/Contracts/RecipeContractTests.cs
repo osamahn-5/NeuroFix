@@ -159,7 +159,8 @@ public partial class RecipeContractTests
             Assert.Equal(Path.GetFileNameWithoutExtension(file), id);
             Assert.Matches(IdShape(), id);
             Assert.True(id.Length <= 80);
-            Assert.Equal(1, root.GetProperty("version").GetInt32());
+            // وصفة تغيّر تعريفها بعد رفعها للمختبر ترفع إصدارها (السيرفر يرفض تعريفاً مختلفاً بالإصدار نفسه).
+            Assert.InRange(root.GetProperty("version").GetInt32(), 1, 100);
 
             var problems = root.GetProperty("problemIds").EnumerateArray().Select(e => e.GetString()!).ToArray();
             Assert.InRange(problems.Length, 1, 10);

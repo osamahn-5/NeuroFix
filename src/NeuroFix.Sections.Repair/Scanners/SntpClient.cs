@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 
 namespace NeuroFix.Sections.Repair.Scanners;
 
@@ -43,13 +44,19 @@ public sealed class SntpClient : ISntpClient
                 return null;
             }
 
+            // مقبس موصول: لا يُقبل ردّ إلا من عنوان الخادم نفسه. وقيمة عشوائية في حقل الإرسال
+            // يجب أن يعيدها الخادم في حقل Originate (RFC 4330) فلا يُقبل ردّ مزوّر أعمى. لا بيانات تعريفية.
             using var udp = new UdpClient(AddressFamily.InterNetwork);
-            var request = BuildRequest();
+            udp.Connect(new IPEndPoint(addresses[0], 123));
+            var nonce = RandomNumberGenerator.GetBytes(8);
+            var request = BuildRequest(nonce);
             var t0 = DateTime.UtcNow;
-            await udp.SendAsync(request, new IPEndPoint(addresses[0], 123), cts.Token).ConfigureAwait(false);
+            await udp.SendAsync(request, cts.Token).ConfigureAwait(false);
             var reply = await udp.ReceiveAsync(cts.Token).ConfigureAwait(false);
             var t3 = DateTime.UtcNow;
-            return ComputeOffset(reply.Buffer, t0, t3);
+            return reply.Buffer.Length >= PacketSize && reply.Buffer.AsSpan(24, 8).SequenceEqual(nonce)
+                ? ComputeOffset(reply.Buffer, t0, t3)
+                : null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -62,10 +69,14 @@ public sealed class SntpClient : ISntpClient
     }
 
     /// <summary>LI=0، VN=4، Mode=3 (عميل).</summary>
-    public static byte[] BuildRequest()
+    public static byte[] BuildRequest() => BuildRequest(new byte[8]);
+
+    /// <summary>الطلب مع قيمة عشوائية في حقل Transmit (ليست وقتاً حقيقياً، فلا تكشف ساعة الجهاز).</summary>
+    public static byte[] BuildRequest(ReadOnlySpan<byte> nonce)
     {
         var packet = new byte[PacketSize];
         packet[0] = 0x23;
+        nonce[..8].CopyTo(packet.AsSpan(40, 8));
         return packet;
     }
 
@@ -77,10 +88,12 @@ public sealed class SntpClient : ISntpClient
             return null;
         }
 
+        var leap = reply[0] >> 6;
         var mode = reply[0] & 0x07;
         var version = (reply[0] >> 3) & 0x07;
         var stratum = reply[1];
-        if (mode is not (4 or 5) || version is < 3 or > 4 || stratum is 0 or > 15)
+        // LI=3: الخادم نفسه غير متزامن.
+        if (leap == 3 || mode is not (4 or 5) || version is < 3 or > 4 || stratum is 0 or > 15)
         {
             return null;
         }

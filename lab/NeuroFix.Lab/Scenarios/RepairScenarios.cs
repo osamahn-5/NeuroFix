@@ -197,23 +197,39 @@ public sealed class PrintQueueScenario : ILabScenario
 }
 
 /// <summary>
-/// <c>recipe.repair.clock_resync</c>: إرجاع ساعة النظام عشر دقائق (SetSystemTime، بلا أوامر).
-/// التحقق والتنظيف يقيسان الفرق عن خادم الوقت؛ التنظيف يصحّح الساعة بالفرق المقاس.
+/// <c>recipe.repair.clock_resync</c>: إيقاف خدمة الوقت (كي لا تصحّح الساعة تلقائياً قبل القياس، كما على أجهزة Azure)
+/// ثم إرجاع ساعة النظام عشر دقائق (SetSystemTime، بلا أوامر). التنظيف يصحّح الساعة بالفرق المقاس
+/// — فقط إن كنا غيّرناها فعلاً — ويعيد خدمة الوقت إلى حالتها الأصلية.
 /// </summary>
 public sealed partial class ClockOffScenario : ILabScenario
 {
+    private const string TimeService = "W32Time";
     private static readonly TimeSpan Skew = TimeSpan.FromMinutes(10);
     private readonly SntpClient _sntp = new();
+    private readonly ServiceControl _services = new();
+    private ServiceSnapshot? _originalService;
+    private bool _clockChanged;
 
     public string RecipeId => "recipe.repair.clock_resync";
 
     public async Task InjectAsync(CancellationToken ct)
     {
-        if (await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false) is null || !TrySetUtc(DateTime.UtcNow - Skew))
+        _originalService = _services.Query(TimeService) ?? throw new InvalidOperationException("lab.inject_unsupported");
+        if (await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false) is null
+            || _services.StopService(TimeService, TimeSpan.FromSeconds(60)) != ServiceOpResult.Ok)
         {
             throw new InvalidOperationException("lab.inject_unsupported");
         }
 
+        if (!TrySetUtc(DateTime.UtcNow - Skew))
+        {
+            throw new InvalidOperationException("lab.inject_unsupported");
+        }
+
+        _clockChanged = true;
+
+        // الخلل يجب أن يثبت (لا مصحّح آخر يعيد الساعة فوراً).
+        await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
         var offset = await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false);
         if (offset is null || offset.Value.TotalSeconds < 300)
         {
@@ -227,19 +243,39 @@ public sealed partial class ClockOffScenario : ILabScenario
     public Task<bool> VerifyRolledBackAsync(CancellationToken ct) => Task.FromResult(false);
 
     public async Task<bool> SideEffectsCleanAsync(CancellationToken ct) =>
-        await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false) is not null;
+        await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false) is not null
+        && _services.Query(TimeService) is { } s && s.StartType != ServiceStartType.Disabled;
 
     public async Task CleanupAsync(CancellationToken ct)
     {
-        var offset = await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false);
-        if (offset is null)
+        var ok = true;
+        if (_clockChanged)
         {
-            // لا خادم وقت: نعيد الدقائق العشر التي أرجعناها بأنفسنا تقريباً.
-            _ = TrySetUtc(DateTime.UtcNow + Skew);
-            throw new InvalidOperationException("lab.cleanup_failed");
+            var offset = await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false);
+            if (offset is null)
+            {
+                // لا خادم وقت: نعيد الدقائق العشر التي أرجعناها بأنفسنا تقريباً.
+                _ = TrySetUtc(DateTime.UtcNow + Skew);
+                ok = false;
+            }
+            else if (Math.Abs(offset.Value.TotalSeconds) >= 2)
+            {
+                ok &= TrySetUtc(DateTime.UtcNow + offset.Value);
+            }
         }
 
-        if (Math.Abs(offset.Value.TotalSeconds) >= 2 && !TrySetUtc(DateTime.UtcNow + offset.Value))
+        if (_originalService is { } original)
+        {
+            ok &= _services.SetStartType(TimeService, original.StartType) == ServiceOpResult.Ok;
+            var running = original.State is ServiceRunState.Running or ServiceRunState.StartPending;
+            var now = _services.Query(TimeService);
+            if (running && now is { State: not (ServiceRunState.Running or ServiceRunState.StartPending) })
+            {
+                ok &= _services.StartService(TimeService, TimeSpan.FromSeconds(60)) == ServiceOpResult.Ok;
+            }
+        }
+
+        if (!ok)
         {
             throw new InvalidOperationException("lab.cleanup_failed");
         }
