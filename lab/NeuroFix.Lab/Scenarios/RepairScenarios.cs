@@ -573,6 +573,30 @@ public sealed class UpdateComponentsScenario : ILabScenario
             }
         }
 
+        // تشخيص مؤقت: ما يراه الكاشف في سجل الأحداث (معرّف/رمز فقط)، وكل معرّفات السجل الأخيرة.
+        var seen = new Sections.Repair.Updates.UpdateEventSource().Read(TimeSpan.FromHours(1));
+        Console.WriteLine("lab-diag update: events=" + (seen is null ? "unreadable" : string.Join(",", seen.Select(e => e.Id + ":" + (e.ErrorCode?.ToString("X8", System.Globalization.CultureInfo.InvariantCulture) ?? "-")))));
+        try
+        {
+            using var all = new System.Diagnostics.Eventing.Reader.EventLogReader(new System.Diagnostics.Eventing.Reader.EventLogQuery(
+                Sections.Repair.Updates.UpdateEventSource.LogName, System.Diagnostics.Eventing.Reader.PathType.LogName,
+                "*[System[TimeCreated[timediff(@SystemTime) <= 3600000]]]") { ReverseDirection = true });
+            var ids = new List<int>();
+            for (var e = all.ReadEvent(); e is not null && ids.Count < 40; e = all.ReadEvent())
+            {
+                using (e)
+                {
+                    ids.Add(e.Id);
+                }
+            }
+
+            Console.WriteLine("lab-diag update: allIds=" + string.Join(",", ids));
+        }
+        catch (System.Diagnostics.Eventing.Reader.EventLogException ex)
+        {
+            Console.WriteLine("lab-diag update: log error " + ex.Message.Length);
+        }
+
         if (failures < 3)
         {
             throw new InvalidOperationException("lab.inject_unsupported");
