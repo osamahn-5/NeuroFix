@@ -2,7 +2,7 @@ namespace NeuroFix.Elevated.Tests;
 
 public class ElevatedBrickCatalogTests
 {
-    private static readonly string[] ExpectedIds = ["perf.clean_system_temp", "perf.disable_startup_machine", "repair.clear_print_queue", "repair.restore_service_group", "repair.resync_time"];
+    private static readonly string[] ExpectedIds = ["perf.clean_system_temp", "perf.disable_startup_machine", "repair.clear_print_queue", "repair.reset_update_components", "repair.restore_service_group", "repair.resync_time"];
 
     [Fact]
     public void Production_catalog_has_only_admin_bricks_from_closed_lists()

@@ -172,12 +172,12 @@ public sealed class KnowledgeStoreTests : IDisposable
             baseline.Recipes.Select(r => r.Id));
         Assert.Empty(baseline.Suspended.BrickIds);
         Assert.Empty(baseline.Suspended.RecipeIds);
-        Assert.Equal(13, baseline.Rules.Count);
+        Assert.Equal(14, baseline.Rules.Count);
         Assert.Equal(
             ["perf.disk_full", "perf.startup_heavy", "perf.power_saver", "perf.memory_pressure", "perf.temp_large",
              "repair.print_service_down", "repair.print_queue_stuck", "repair.audio_service_down",
              "repair.update_services_down", "repair.time_service_down", "repair.clock_off",
-             "repair.installer_service_down", "repair.bluetooth_service_down"],
+             "repair.installer_service_down", "repair.bluetooth_service_down", "repair.update_failing"],
             baseline.Rules.Select(r => r.Id));
     }
 

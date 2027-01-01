@@ -247,6 +247,7 @@ public sealed class RepairScanner : IScanner
             new ServiceStateScanner(new ServiceControl(), TimeProvider.System),
             new SpoolQueueScanner(SpoolQueueScanner.DefaultSpoolFolder(), TimeProvider.System),
             new TimeOffsetScanner(new SntpClient(), TimeProvider.System),
+            new Updates.UpdateFailuresScanner(new Updates.UpdateEventSource(), TimeProvider.System),
         ])
     {
     }

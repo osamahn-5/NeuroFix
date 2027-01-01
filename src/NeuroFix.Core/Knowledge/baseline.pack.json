@@ -310,6 +310,32 @@
         }
       ],
       "suggestedBrickIds": []
+    },
+    {
+      "id": "repair.update_failing",
+      "section": "Updates",
+      "titleKey": "Cause_Repair_UpdateFailing",
+      "impact": "High",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "update.failures",
+          "field": "known",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "update.failures",
+          "field": "failures",
+          "op": "Gte",
+          "value": "3",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": [
+        "repair.reset_update_components"
+      ]
     }
   ],
   "recipes": [

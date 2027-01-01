@@ -1,0 +1,67 @@
+{
+  "id": "recipe.repair.update_components",
+  "version": 1,
+  "problemIds": [
+    "repair.update_failing"
+  ],
+  "titleAr": "إعادة ضبط مكوّنات تحديث ويندوز",
+  "explanationAr": "فشل تحديث ويندوز ثلاث مرات أو أكثر منذ آخر نجاح (من سجل أحداث التحديث). تطبّق هذه الوصفة إجراء مايكروسوفت الموثّق: توقف خدمات التحديث والنقل الذكي والتشفير، وتعيد تسمية مجلدي SoftwareDistribution وcatroot2 (لا تحذفهما)، ثم تعيد الخدمات للعمل فينشئ ويندوز المجلدين من جديد. بعدها نجري بحثاً فعلياً عن التحديثات للتحقق.",
+  "risksAr": "يُفقد سجل التحديثات المعروض في الإعدادات وتُنزَّل التحديثات المعلّقة من جديد. يبقى المجلدان القديمان باسم ينتهي بـ .nfbak ويمكن حذفهما لاحقاً لتوفير المساحة. يمكن التراجع وإعادة المجلدين كما كانا. لا تطبّقها إن كانت التحديثات تُدار بسياسة مؤسسة.",
+  "preconditions": [
+    {
+      "evidenceKind": "update.failures",
+      "where": [
+        {
+          "field": "known",
+          "op": "Eq",
+          "value": "true"
+        },
+        {
+          "field": "failures",
+          "op": "Gte",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "repair.reset_update_components",
+      "args": {}
+    }
+  ],
+  "verify": {
+    "metric": "update.scan_failing",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "auto",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn: Windows Update - additional resources (reset Windows Update components)",
+        "url": "https://learn.microsoft.com/en-us/windows/deployment/update/windows-update-resources"
+      },
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn: Windows VM WU reset tool (rename SoftwareDistribution and catroot2 with a timestamp)",
+        "url": "https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-machines/windows/windows-vm-wureset-tool"
+      },
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn: Event ID 20 — WUA Update Installation",
+        "url": "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc735642(v=ws.10)"
+      }
+    ],
+    "evidenceScore": null
+  }
+}

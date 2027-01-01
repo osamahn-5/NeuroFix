@@ -10,6 +10,10 @@
     <ProjectReference Include="..\NeuroFix.Sections.Performance\NeuroFix.Sections.Performance.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- قراءة سجل أحداث Windows Update بالمعرّفات فقط -->
+    <PackageReference Include="System.Diagnostics.EventLog" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="NeuroFix.Sections.Repair.Tests" />
   </ItemGroup>
 </Project>

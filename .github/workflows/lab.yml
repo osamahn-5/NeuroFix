@@ -27,7 +27,8 @@ jobs:
       matrix:
         image: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["windows-2022","windows-2025"]' || '["windows-2025"]') }}
     runs-on: ${{ matrix.image }}
-    timeout-minutes: 30
+    # بحث Windows Update الحقيقي (سيناريو مكوّنات التحديث) قد يستغرق دقائق.
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:

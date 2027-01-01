@@ -35,6 +35,7 @@ public static class RepairMetrics
 
         samplers.Add(new PrintStaleFilesSampler(SpoolQueueScanner.DefaultSpoolFolder(), TimeProvider.System));
         samplers.Add(new TimeOffsetSampler(new SntpClient()));
+        samplers.Add(new Updates.UpdateScanSampler());
         return samplers;
     }
 }

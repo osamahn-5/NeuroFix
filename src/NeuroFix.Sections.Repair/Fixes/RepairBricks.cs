@@ -14,6 +14,7 @@ public static class RepairBrickIds
     public const string RestoreServiceGroup = "repair.restore_service_group";
     public const string ClearPrintQueue = "repair.clear_print_queue";
     public const string ResyncTime = "repair.resync_time";
+    public const string ResetUpdateComponents = "repair.reset_update_components";
 }
 
 public static class RepairFixKeys
@@ -28,11 +29,16 @@ public static class RepairFixKeys
     public const string TimeResynced = "fix.repair.time_resynced";
     public const string TimeServiceDisabled = "fix.repair.time_service_disabled";
     public const string TimeResyncFailed = "fix.repair.time_resync_failed";
+    public const string UpdateReset = "fix.repair.update_reset";
+    public const string UpdateResetReverted = "fix.repair.update_reset_reverted";
+    public const string FolderLocked = "fix.repair.folder_locked";
+    public const string BackupMissing = "fix.repair.backup_missing";
 
     public static IReadOnlyList<string> All { get; } =
     [
         ServicesRestored, ServicesReverted, NotApplicable, AccessDenied, DependentServices,
         ServiceTimeout, PrintQueueCleared, TimeResynced, TimeServiceDisabled, TimeResyncFailed,
+        UpdateReset, UpdateResetReverted, FolderLocked, BackupMissing,
     ];
 
     internal static string Of(ServiceOpResult result) => result switch
@@ -514,6 +520,7 @@ public static class RepairFixCatalog
             new RestoreServiceGroupBrick(services, time),
             new ClearPrintQueueBrick(services, SpoolQueueScanner.DefaultSpoolFolder(), time),
             new ResyncTimeBrick(services, new SystemToolRunner(), time),
+            new Updates.ResetUpdateComponentsBrick(services, time),
         ];
     }
 

@@ -25,6 +25,7 @@ public partial class RecipeContractTests
         "recipe.repair.print_queue",
         "recipe.repair.print_service",
         "recipe.repair.time_service",
+        "recipe.repair.update_components",
         "recipe.repair.update_services",
     ];
 

@@ -52,6 +52,8 @@ public static class EngineKeys
     public const string StepRestoreUpdate = "Step_RestoreUpdate";
     public const string StepRestoreTime = "Step_RestoreTime";
     public const string StepRestoreInstaller = "Step_RestoreInstaller";
+    public const string StepResetUpdate = "Step_ResetUpdate";
+    public const string StepDetailResetUpdate = "StepDetail_ResetUpdate";
     public const string StepClearPrintQueue = "Step_ClearPrintQueue";
     public const string StepResyncTime = "Step_ResyncTime";
     public const string StepDetailRestoreServices = "StepDetail_RestoreServices";
@@ -164,6 +166,7 @@ public static class EngineKeys
         "repair.clock_off",
         "repair.installer_service_down",
         "repair.bluetooth_service_down",
+        "repair.update_failing",
     ];
 
     /// <summary>القواعد التي لا يوجد لها إصلاح تلقائي (فلا نص «إن أصلحناه»).</summary>

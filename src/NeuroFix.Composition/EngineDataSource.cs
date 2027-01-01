@@ -88,6 +88,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         RepairMetricKeys.TimeServiceDown,
         RepairMetricKeys.InstallerServiceDown,
         RepairMetricKeys.BluetoothServiceDown,
+        Sections.Repair.Updates.UpdateScanSampler.Key,
         RepairMetricKeys.PrintStaleFiles,
         RepairMetricKeys.TimeOffsetSeconds,
     };
@@ -801,6 +802,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
             }),
             RepairBrickIds.ClearPrintQueue => _text.Get(EngineKeys.StepClearPrintQueue),
             RepairBrickIds.ResyncTime => _text.Get(EngineKeys.StepResyncTime),
+            RepairBrickIds.ResetUpdateComponents => _text.Get(EngineKeys.StepResetUpdate),
             "" => _text.Get(EngineKeys.StepPlanRejected),
             _ => _text.Fmt(EngineKeys.StepUnknown, Clip(brickId)),
         };
@@ -814,6 +816,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         RepairBrickIds.RestoreServiceGroup => _text.Get(EngineKeys.StepDetailRestoreServices),
         RepairBrickIds.ClearPrintQueue => _text.Get(EngineKeys.StepDetailClearPrintQueue),
         RepairBrickIds.ResyncTime => _text.Get(EngineKeys.StepDetailResyncTime),
+        RepairBrickIds.ResetUpdateComponents => _text.Get(EngineKeys.StepDetailResetUpdate),
         _ => string.Empty,
     };
 

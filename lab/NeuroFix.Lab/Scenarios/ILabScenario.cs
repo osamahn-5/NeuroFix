@@ -39,5 +39,6 @@ public static class LabScenarioCatalog
         new TimeServiceScenario(),
         new ClockOffScenario(),
         new InstallerServiceScenario(),
+        new UpdateComponentsScenario(),
     ];
 }
