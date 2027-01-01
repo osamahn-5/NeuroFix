@@ -228,9 +228,16 @@ public sealed partial class ClockOffScenario : ILabScenario
 
         _clockChanged = true;
 
-        // الخلل يجب أن يثبت (لا مصحّح آخر يعيد الساعة فوراً).
-        await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
-        var offset = await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false);
+        // الخلل يجب أن يثبت (لا مصحّح آخر يعيد الساعة). تشخيص مؤقت: نطبع الفرق وحالة خدمة الوقت كل ثانيتين.
+        TimeSpan? offset = null;
+        for (var i = 0; i < 8; i++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+            offset = await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false);
+            Console.WriteLine("lab-diag clock: t=" + ((i + 1) * 2) + "s offset=" + (offset?.TotalSeconds.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) ?? "?")
+                + " w32time=" + (_services.Query(TimeService)?.State.ToString() ?? "?"));
+        }
+
         if (offset is null || offset.Value.TotalSeconds < 300)
         {
             throw new InvalidOperationException("lab.inject_unsupported");
