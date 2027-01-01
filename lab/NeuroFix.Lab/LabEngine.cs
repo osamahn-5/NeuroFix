@@ -5,6 +5,9 @@ using NeuroFix.Core.Fixes;
 using NeuroFix.Core.Knowledge;
 using NeuroFix.Sections.Performance.Fixes;
 using NeuroFix.Sections.Performance.Scanners;
+using NeuroFix.Sections.Repair.Fixes;
+using NeuroFix.Sections.Repair.Metrics;
+using NeuroFix.Sections.Repair.Scanners;
 
 namespace NeuroFix.Lab;
 
@@ -50,8 +53,8 @@ public sealed class RecipeLabEngine : ILabEngine
     public static RecipeLabEngine CreateReal()
     {
         var time = TimeProvider.System;
-        var registry = new FixRegistry(PerformanceFixCatalog.CreateAll(time));
-        var samplers = PerformanceMetrics.CreateAll().ToDictionary(s => s.Metric.Key, StringComparer.Ordinal);
+        var registry = new FixRegistry([.. PerformanceFixCatalog.CreateAll(time), .. RepairFixCatalog.CreateAll(time)]);
+        var samplers = PerformanceMetrics.CreateAll().Concat(RepairMetrics.CreateAll()).ToDictionary(s => s.Metric.Key, StringComparer.Ordinal);
         var runner = new RecipeRunner(new LabPlanExecutor(registry, time), samplers, time, TimeSpan.FromMilliseconds(250));
         var arch = RuntimeInformation.OSArchitecture switch
         {
@@ -60,7 +63,7 @@ public sealed class RecipeLabEngine : ILabEngine
             _ => "other",
         };
         var device = new DeviceContext(Environment.OSVersion.Version.Build, arch, InstallId: null, CanaryEligible: false);
-        return new RecipeLabEngine(registry, BaselinePack.Load().Rules, new PerformanceScanner(), runner, device);
+        return new RecipeLabEngine(registry, BaselinePack.Load().Rules, new CompositeScanner([new PerformanceScanner(), new RepairScanner()]), runner, device);
     }
 
     public LabComputed Compute(Recipe recipe)

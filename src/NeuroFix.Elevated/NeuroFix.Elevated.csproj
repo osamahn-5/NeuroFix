@@ -19,5 +19,6 @@
   <ItemGroup>
     <ProjectReference Include="..\NeuroFix.Core\NeuroFix.Core.csproj" />
     <ProjectReference Include="..\NeuroFix.Sections.Performance\NeuroFix.Sections.Performance.csproj" />
+    <ProjectReference Include="..\NeuroFix.Sections.Repair\NeuroFix.Sections.Repair.csproj" />
   </ItemGroup>
 </Project>

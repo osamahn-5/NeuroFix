@@ -1,0 +1,62 @@
+{
+  "id": "recipe.repair.print_queue",
+  "version": 1,
+  "problemIds": [
+    "repair.print_queue_stuck"
+  ],
+  "titleAr": "مسح مهام الطباعة العالقة",
+  "explanationAr": "توجد مهام طباعة عالقة منذ أكثر من عشر دقائق تمنع الطباعة. توقف هذه الوصفة خدمة الطباعة، وتحذف ملفات المهام العالقة فقط (.SPL و.SHD) من مجلد الطباعة في النظام، ثم تعيد تشغيل الخدمة.",
+  "risksAr": "تُحذف المهام المنتظرة في الطابور ولا يمكن استرجاعها؛ أعد إرسال ما تحتاجه للطباعة. لا تُمس أي ملفات أخرى.",
+  "preconditions": [
+    {
+      "evidenceKind": "print.queue",
+      "where": [
+        {
+          "field": "accessible",
+          "op": "Eq",
+          "value": "true"
+        },
+        {
+          "field": "staleFiles",
+          "op": "Gte",
+          "value": "1"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "repair.clear_print_queue",
+      "args": {}
+    }
+  ],
+  "verify": {
+    "metric": "print.stale_files",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "none",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn: Print Spooler service not running — restart to clear stuck jobs",
+        "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/printing/print-spooler-service-not-running"
+      },
+      {
+        "kind": "r1",
+        "ref": "Microsoft Support: Fix print spooler service not running errors",
+        "url": "https://support.microsoft.com/windows/fix-printer-spooler-errors-in-windows-bb0de80a-8c4a-4938-a36a-f89a859113f0"
+      }
+    ],
+    "evidenceScore": null
+  }
+}

@@ -79,8 +79,10 @@ public class PackRecipeTests
         var root = RepoRoot();
         var packNode = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "src", "NeuroFix.Core", "Knowledge", "baseline.pack.json")))!;
         var entries = packNode["recipes"]!.AsArray();
+        // الوصفات الجديدة تبقى في lab/recipes فقط حتى تنجح في المختبر ويعتمدها المطوّر من اللوحة
+        // (تصل للمستخدمين في حزمة موقّعة لاحقاً)؛ الحزمة المضمّنة لا تضم إلا الوصفات الخمس الأصلية.
         var labFiles = Directory.GetFiles(Path.Combine(root, "lab", "recipes"), "*.json");
-        Assert.Equal(labFiles.Length, entries.Count);
+        Assert.True(labFiles.Length >= entries.Count);
 
         foreach (var entry in entries)
         {

@@ -21,7 +21,7 @@ public interface ILabScenario
     Task CleanupAsync(CancellationToken ct);
 }
 
-/// <summary>السيناريوهات الخمسة: سيناريو واحد بالضبط لكل وصفة في <c>lab/recipes</c>.</summary>
+/// <summary>سيناريو واحد بالضبط لكل وصفة في <c>lab/recipes</c> (خمس للأداء وست للإصلاحات الشائعة).</summary>
 public static class LabScenarioCatalog
 {
     /// <summary>ينشئ الكائنات فقط (بلا أي أثر على الجهاز).</summary>
@@ -32,5 +32,11 @@ public static class LabScenarioCatalog
         new StartupUserScenario(),
         new StartupMachineScenario(),
         new PowerSaverScenario(),
+        new PrintServiceScenario(),
+        new PrintQueueScenario(),
+        new AudioServiceScenario(),
+        new UpdateServicesScenario(),
+        new TimeServiceScenario(),
+        new ClockOffScenario(),
     ];
 }

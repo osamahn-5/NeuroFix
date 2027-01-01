@@ -14,6 +14,9 @@ using NeuroFix.Presentation;
 using NeuroFix.Sections.Performance.Fixes;
 using NeuroFix.Sections.Performance.Metrics;
 using NeuroFix.Sections.Performance.Scanners;
+using NeuroFix.Sections.Repair.Fixes;
+using NeuroFix.Sections.Repair.Metrics;
+using NeuroFix.Sections.Repair.Scanners;
 
 namespace NeuroFix.Composition;
 
@@ -76,6 +79,17 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
 
     private readonly EngineDependencies _deps;
     private readonly EngineText _text;
+    // مقاييس الإصلاحات الشائعة تُقاس فقط حين تتحقق بها وصفة (لا تُعرض عامةً، ولا اتصال بخادم الوقت بلا حاجة).
+    private static readonly HashSet<string> RecipeOnlyMetrics = new(StringComparer.Ordinal)
+    {
+        RepairMetricKeys.PrintServiceDown,
+        RepairMetricKeys.AudioServiceDown,
+        RepairMetricKeys.UpdateServicesDown,
+        RepairMetricKeys.TimeServiceDown,
+        RepairMetricKeys.PrintStaleFiles,
+        RepairMetricKeys.TimeOffsetSeconds,
+    };
+
     private readonly IFixRegistry _localRegistry;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, IReadOnlyList<string>> _batches = new(StringComparer.Ordinal);
@@ -106,12 +120,12 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         var sync = CloudSetup.CreateSync(dataDir, consent);
         sync.StartBackground();
         return new EngineDataSource(new EngineDependencies(
-            new PerformanceScanner(),
+            new CompositeScanner([new PerformanceScanner(), new RepairScanner()]),
             sync.Rules,
-            new FixRegistry(PerformanceFixCatalog.CreateAll()),
+            new FixRegistry([.. PerformanceFixCatalog.CreateAll(), .. RepairFixCatalog.CreateAll()]),
             new SqliteAuditLog(Path.Combine(dataDir, "neurofix.db")),
             new UacElevationLauncher(),
-            [new FreeDiskSampler(), new UsedMemorySampler(), .. PerformanceMetrics.CreateAll()],
+            [new FreeDiskSampler(), new UsedMemorySampler(), .. PerformanceMetrics.CreateAll(), .. RepairMetrics.CreateAll()],
             TimeProvider.System,
             TimeSpan.FromSeconds(1),
             new EngineText(lookup))
@@ -416,7 +430,7 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
 
         // مقاييس العرض العامة (المساحة الحرة، الذاكرة) التي لا تقيسها الوصفات: قبل وبعد الدفعة كلها.
         var recipeMetrics = batch.Select(c => c.Recipe.Verify.Metric).ToHashSet(StringComparer.Ordinal);
-        var displaySamplers = samplers.Values.Where(x => !recipeMetrics.Contains(x.Metric.Key)).ToList();
+        var displaySamplers = samplers.Values.Where(x => !recipeMetrics.Contains(x.Metric.Key) && !RecipeOnlyMetrics.Contains(x.Metric.Key)).ToList();
         var before = await SampleAllAsync(displaySamplers, ct).ConfigureAwait(false);
 
         var executor = new ProductionRecipePlanExecutor(_deps.Registry, _localRegistry, _deps.AuditLog, _deps.Launcher, _deps.Time);
@@ -768,12 +782,22 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         args.TryGetValue("scope", out var scope);
         args.TryGetValue("name", out var name);
         args.TryGetValue("scheme", out var scheme);
+        args.TryGetValue("group", out var group);
         return brickId switch
         {
             PerformanceBrickIds.CleanTemp => _text.Get(EngineKeys.StepCleanTemp),
             PerformanceBrickIds.CleanSystemTemp => _text.Get(scope == "update_cache" ? EngineKeys.StepCleanUpdateCache : EngineKeys.StepCleanWindowsTemp),
             PerformanceBrickIds.DisableStartup or PerformanceBrickIds.DisableStartupMachine => _text.Fmt(EngineKeys.StepDisableStartup, Clip(name ?? "?")),
             PerformanceBrickIds.SetPowerPlan => _text.Get(scheme == "high_performance" ? EngineKeys.StepPowerHigh : EngineKeys.StepPowerBalanced),
+            RepairBrickIds.RestoreServiceGroup => _text.Get(group switch
+            {
+                "print" => EngineKeys.StepRestorePrint,
+                "audio" => EngineKeys.StepRestoreAudio,
+                "update" => EngineKeys.StepRestoreUpdate,
+                _ => EngineKeys.StepRestoreTime,
+            }),
+            RepairBrickIds.ClearPrintQueue => _text.Get(EngineKeys.StepClearPrintQueue),
+            RepairBrickIds.ResyncTime => _text.Get(EngineKeys.StepResyncTime),
             "" => _text.Get(EngineKeys.StepPlanRejected),
             _ => _text.Fmt(EngineKeys.StepUnknown, Clip(brickId)),
         };
@@ -784,6 +808,9 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
         PerformanceBrickIds.CleanTemp or PerformanceBrickIds.CleanSystemTemp => _text.Get(EngineKeys.StepDetailClean),
         PerformanceBrickIds.DisableStartup or PerformanceBrickIds.DisableStartupMachine => _text.Get(EngineKeys.StepDetailStartup),
         PerformanceBrickIds.SetPowerPlan => _text.Get(EngineKeys.StepDetailPower),
+        RepairBrickIds.RestoreServiceGroup => _text.Get(EngineKeys.StepDetailRestoreServices),
+        RepairBrickIds.ClearPrintQueue => _text.Get(EngineKeys.StepDetailClearPrintQueue),
+        RepairBrickIds.ResyncTime => _text.Get(EngineKeys.StepDetailResyncTime),
         _ => string.Empty,
     };
 
@@ -802,9 +829,10 @@ public sealed class EngineDataSource : IAppDataSource, IEngineActions, IDisposab
 
     private bool IsAdmin(string brickId) => _deps.Registry.TryGet(brickId, out var b) && b.RequiresAdmin;
 
-    // التنظيف حذف نهائي (fix.not_reversible)؛ باقي لبنات الأداء تحفظ لقطة وتتراجع.
+    // التنظيف ومسح طابور الطباعة حذف نهائي، ومزامنة الوقت لا معنى للتراجع عنها؛ الباقي يحفظ لقطة ويتراجع.
     private bool IsReversible(string brickId) =>
-        brickId is not (PerformanceBrickIds.CleanTemp or PerformanceBrickIds.CleanSystemTemp)
+        brickId is not (PerformanceBrickIds.CleanTemp or PerformanceBrickIds.CleanSystemTemp
+            or RepairBrickIds.ClearPrintQueue or RepairBrickIds.ResyncTime)
         && _deps.Registry.TryGet(brickId, out _);
 
     private LevelTone LevelOf(string brickId) =>

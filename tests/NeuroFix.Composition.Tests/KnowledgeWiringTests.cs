@@ -107,7 +107,8 @@ public sealed class KnowledgeWiringTests : IDisposable
         using var sync = CloudSetup.CreateSync(_dir, new MemoryConsent(true));
 
         Assert.Equal(BaselinePack.Load().Rules.Select(r => r.Id), sync.Rules.Select(r => r.Id));
-        Assert.Equal(Rules().Select(r => r.Id), sync.Rules.Select(r => r.Id));
+        // قواعد الأداء القديمة أولاً وبترتيبها، تليها قواعد الإصلاحات الشائعة.
+        Assert.Equal(Rules().Select(r => r.Id), sync.Rules.Take(Rules().Count).Select(r => r.Id));
     }
 
     [Fact]

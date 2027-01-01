@@ -1,4 +1,4 @@
-/** لبنات «مكتبة الإصلاحات» المعروفة (من PerformanceBrickIds). تُحدَّث مع كل قسم جديد. */
+/** لبنات «مكتبة الإصلاحات» المعروفة (من PerformanceBrickIds وRepairBrickIds). تُحدَّث مع كل قسم جديد. */
 export interface KnownBrick {
   id: string;
   title: string;
@@ -11,6 +11,9 @@ export const KNOWN_BRICKS: KnownBrick[] = [
   { id: "perf.disable_startup", title: "تعطيل عنصر بدء تشغيل (مستخدم)", hint: "عناصر الإقلاع الخاصة بالمستخدم" },
   { id: "perf.disable_startup_machine", title: "تعطيل عنصر بدء تشغيل (الجهاز)", hint: "يتطلب صلاحيات مدير" },
   { id: "perf.set_power_plan", title: "تغيير خطة الطاقة", hint: "يستخدم powrprof مباشرة" },
+  { id: "repair.restore_service_group", title: "استعادة مجموعة خدمات (طباعة/صوت/تحديث/وقت)", hint: "قائمة خدمات مغلقة، يتطلب صلاحيات مدير، قابل للتراجع" },
+  { id: "repair.clear_print_queue", title: "مسح مهام الطباعة العالقة", hint: "ملفات .SPL/.SHD فقط، يتطلب صلاحيات مدير، بلا تراجع" },
+  { id: "repair.resync_time", title: "مزامنة ساعة الجهاز", hint: "w32tm /resync /force بمعاملات ثابتة، يتطلب صلاحيات مدير" },
 ];
 
 export const FLAG_LABELS: Record<string, string> = {

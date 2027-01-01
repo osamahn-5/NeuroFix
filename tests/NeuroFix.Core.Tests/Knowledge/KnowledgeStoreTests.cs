@@ -172,9 +172,11 @@ public sealed class KnowledgeStoreTests : IDisposable
             baseline.Recipes.Select(r => r.Id));
         Assert.Empty(baseline.Suspended.BrickIds);
         Assert.Empty(baseline.Suspended.RecipeIds);
-        Assert.Equal(5, baseline.Rules.Count);
+        Assert.Equal(11, baseline.Rules.Count);
         Assert.Equal(
-            ["perf.disk_full", "perf.startup_heavy", "perf.power_saver", "perf.memory_pressure", "perf.temp_large"],
+            ["perf.disk_full", "perf.startup_heavy", "perf.power_saver", "perf.memory_pressure", "perf.temp_large",
+             "repair.print_service_down", "repair.print_queue_stuck", "repair.audio_service_down",
+             "repair.update_services_down", "repair.time_service_down", "repair.clock_off"],
             baseline.Rules.Select(r => r.Id));
     }
 
@@ -190,7 +192,8 @@ public sealed class KnowledgeStoreTests : IDisposable
         Assert.NotNull(dir);
         var original = RuleLoader.Load(File.ReadAllText(
             Path.Combine(dir.FullName, "src", "NeuroFix.Sections.Performance", "Rules", "performance.rules.json")));
-        var baseline = BaselinePack.Load().Rules;
+        // قواعد الأداء أول الحزمة وبالترتيب نفسه؛ تليها قواعد الإصلاحات الشائعة.
+        var baseline = BaselinePack.Load().Rules.Where(r => r.Id.StartsWith("perf.", StringComparison.Ordinal)).ToList();
 
         Assert.Equal(original.Count, baseline.Count);
         for (var i = 0; i < original.Count; i++)

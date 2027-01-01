@@ -19,6 +19,12 @@ public partial class RecipeContractTests
         "recipe.perf.disable_startup_machine",
         "recipe.perf.disable_startup_user",
         "recipe.perf.power_plan_balanced",
+        "recipe.repair.audio_service",
+        "recipe.repair.clock_resync",
+        "recipe.repair.print_queue",
+        "recipe.repair.print_service",
+        "recipe.repair.time_service",
+        "recipe.repair.update_services",
     ];
 
     private static readonly string[] TopLevelKeys =
@@ -133,7 +139,7 @@ public partial class RecipeContractTests
     }
 
     [Fact]
-    public void Five_lab_recipes_exist_with_contract_ids()
+    public void Lab_recipes_exist_with_contract_ids()
     {
         var dir = Path.Combine(RepoRoot(), "lab", "recipes");
         var files = Directory.GetFiles(dir, "*.json").OrderBy(f => f, StringComparer.Ordinal).ToArray();
@@ -157,7 +163,7 @@ public partial class RecipeContractTests
 
             var problems = root.GetProperty("problemIds").EnumerateArray().Select(e => e.GetString()!).ToArray();
             Assert.InRange(problems.Length, 1, 10);
-            Assert.All(problems, p => Assert.StartsWith("perf.", p, StringComparison.Ordinal));
+            Assert.All(problems, p => Assert.Matches("\\A(perf|repair)\\.", p));
 
             AssertText(root, "titleAr", 120);
             AssertText(root, "explanationAr", 2000);
@@ -198,8 +204,15 @@ public partial class RecipeContractTests
             Assert.Equal("x64", Assert.Single(app.GetProperty("arch").EnumerateArray().ToArray()).GetString());
             Assert.Equal(0, app.GetProperty("excludeBuilds").GetArrayLength());
 
-            var source = Assert.Single(root.GetProperty("provenance").GetProperty("sources").EnumerateArray().ToArray());
-            Assert.Equal("internal", source.GetProperty("kind").GetString());
+            // وصفات الأداء مصدرها لبنة مراجعة داخلياً؛ وصفات الإصلاحات الشائعة مصدرها وثائق مايكروسوفت الرسمية (ر1) بروابط https.
+            var sources = root.GetProperty("provenance").GetProperty("sources").EnumerateArray().ToArray();
+            Assert.NotEmpty(sources);
+            var expectedKind = id.StartsWith("recipe.perf.", StringComparison.Ordinal) ? "internal" : "r1";
+            Assert.All(sources, s => Assert.Equal(expectedKind, s.GetProperty("kind").GetString()));
+            if (expectedKind == "r1")
+            {
+                Assert.All(sources, s => Assert.Matches("\\Ahttps://(learn|support)\\.microsoft\\.com/", s.GetProperty("url").GetString()!));
+            }
         }
     }
 

@@ -221,4 +221,41 @@
   <data name="Msg_recipe_metric_failed" xml:space="preserve"><value>تعذّرت قراءة القياس قبل التنفيذ فلم يتغيّر شيء</value></data>
   <data name="Msg_recipe_executor_error" xml:space="preserve"><value>حدث خطأ أثناء التنفيذ</value></data>
   <data name="Msg_recipe_rollback_unavailable" xml:space="preserve"><value>التراجع يحتاج صلاحيات مدير</value></data>
+  <data name="Cause_Repair_PrintServiceDown" xml:space="preserve"><value>خدمة الطباعة متوقفة أو معطّلة</value></data>
+  <data name="Cause_Repair_PrintQueueStuck" xml:space="preserve"><value>مهام طباعة عالقة في الطابور</value></data>
+  <data name="Cause_Repair_AudioServiceDown" xml:space="preserve"><value>خدمات الصوت متوقفة أو معطّلة</value></data>
+  <data name="Cause_Repair_UpdateServicesDown" xml:space="preserve"><value>خدمات تحديث ويندوز معطّلة</value></data>
+  <data name="Cause_Repair_TimeServiceDown" xml:space="preserve"><value>خدمة الوقت معطّلة</value></data>
+  <data name="Cause_Repair_ClockOff" xml:space="preserve"><value>ساعة الجهاز غير مضبوطة</value></data>
+  <data name="CauseAction_repair_print_service_down" xml:space="preserve"><value>إعادة خدمة الطباعة إلى التشغيل التلقائي وتشغيلها.</value></data>
+  <data name="CauseAction_repair_print_queue_stuck" xml:space="preserve"><value>إيقاف خدمة الطباعة، وحذف ملفات المهام العالقة فقط، ثم تشغيلها.</value></data>
+  <data name="CauseAction_repair_audio_service_down" xml:space="preserve"><value>إعادة خدمتي الصوت إلى التشغيل التلقائي وتشغيلهما.</value></data>
+  <data name="CauseAction_repair_update_services_down" xml:space="preserve"><value>إعادة خدمات التحديث إلى نوع تشغيلها الافتراضي.</value></data>
+  <data name="CauseAction_repair_time_service_down" xml:space="preserve"><value>إعادة خدمة الوقت إلى نوع تشغيلها الافتراضي.</value></data>
+  <data name="CauseAction_repair_clock_off" xml:space="preserve"><value>طلب مزامنة فورية للساعة من خادم الوقت.</value></data>
+  <data name="CauseIfFixed_repair_print_service_down" xml:space="preserve"><value>نتحقق بعد التنفيذ من أن الخدمة تعمل فعلاً، ونعيدها كما كانت إن لم يتحسن شيء.</value></data>
+  <data name="CauseIfFixed_repair_print_queue_stuck" xml:space="preserve"><value>نعدّ المهام العالقة قبل التنفيذ وبعده ونعرض الفرق الحقيقي.</value></data>
+  <data name="CauseIfFixed_repair_audio_service_down" xml:space="preserve"><value>نتحقق بعد التنفيذ من أن الخدمتين تعملان فعلاً، ونعيدهما كما كانتا إن لم يتحسن شيء.</value></data>
+  <data name="CauseIfFixed_repair_update_services_down" xml:space="preserve"><value>نتحقق بعد التنفيذ من حالة الخدمات، ونعيدها كما كانت إن لم يتحسن شيء.</value></data>
+  <data name="CauseIfFixed_repair_time_service_down" xml:space="preserve"><value>نتحقق بعد التنفيذ من حالة الخدمة، ونعيدها كما كانت إن لم يتحسن شيء.</value></data>
+  <data name="CauseIfFixed_repair_clock_off" xml:space="preserve"><value>نقيس فرق الساعة عن خادم الوقت قبل المزامنة وبعدها ونعرض النتيجة.</value></data>
+  <data name="Step_RestorePrint" xml:space="preserve"><value>استعادة خدمة الطباعة</value></data>
+  <data name="Step_RestoreAudio" xml:space="preserve"><value>استعادة خدمات الصوت</value></data>
+  <data name="Step_RestoreUpdate" xml:space="preserve"><value>استعادة خدمات تحديث ويندوز</value></data>
+  <data name="Step_RestoreTime" xml:space="preserve"><value>استعادة خدمة الوقت</value></data>
+  <data name="Step_ClearPrintQueue" xml:space="preserve"><value>مسح مهام الطباعة العالقة</value></data>
+  <data name="Step_ResyncTime" xml:space="preserve"><value>مزامنة ساعة الجهاز</value></data>
+  <data name="StepDetail_RestoreServices" xml:space="preserve"><value>يعيد خدمات ويندوز المحددة إلى إعدادها الافتراضي. يحتاج صلاحيات المدير. يمكن التراجع.</value></data>
+  <data name="StepDetail_ClearPrintQueue" xml:space="preserve"><value>يحذف ملفات المهام العالقة فقط ولا يمكن استرجاعها. يحتاج صلاحيات المدير.</value></data>
+  <data name="StepDetail_ResyncTime" xml:space="preserve"><value>يطلب مزامنة الوقت من خادم الوقت. يحتاج اتصالاً بالإنترنت وصلاحيات المدير.</value></data>
+  <data name="Msg_fix_repair_services_restored" xml:space="preserve"><value>أُعيدت الخدمات إلى وضعها الافتراضي</value></data>
+  <data name="Msg_fix_repair_services_reverted" xml:space="preserve"><value>أُعيدت الخدمات إلى حالتها السابقة</value></data>
+  <data name="Msg_fix_repair_not_applicable" xml:space="preserve"><value>هذه الخدمات غير موجودة على هذا الجهاز</value></data>
+  <data name="Msg_fix_repair_access_denied" xml:space="preserve"><value>رفض ويندوز الوصول إلى الخدمة</value></data>
+  <data name="Msg_fix_repair_dependent_services" xml:space="preserve"><value>تعذّر إيقاف الخدمة لأن خدمات أخرى تعتمد عليها</value></data>
+  <data name="Msg_fix_repair_service_timeout" xml:space="preserve"><value>لم تستجب الخدمة في الوقت المحدد</value></data>
+  <data name="Msg_fix_repair_print_queue_cleared" xml:space="preserve"><value>مُسحت مهام الطباعة العالقة</value></data>
+  <data name="Msg_fix_repair_time_resynced" xml:space="preserve"><value>تمت مزامنة الساعة</value></data>
+  <data name="Msg_fix_repair_time_service_disabled" xml:space="preserve"><value>خدمة الوقت معطّلة؛ أعد تفعيلها أولاً</value></data>
+  <data name="Msg_fix_repair_time_resync_failed" xml:space="preserve"><value>تعذّرت مزامنة الساعة؛ تأكد من الاتصال بالإنترنت</value></data>
 </root>

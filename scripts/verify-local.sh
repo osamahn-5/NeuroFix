@@ -17,7 +17,7 @@ for p in $(git ls-files 'src/*.csproj' 'tools/*.csproj' 'lab/*.csproj' 'tests/*.
   dotnet build "$p" -c Release $W -nologo -v q | grep -E " error |warn" && { echo "فشل بناء $p"; exit 1; } || true
 done
 echo "== اختبارات"
-for t in Cloud Core Data PackSigner Presentation Lab; do
+for t in Cloud Core Data PackSigner Presentation Lab Sections.Repair; do
   dotnet test "tests/NeuroFix.$t.Tests/NeuroFix.$t.Tests.csproj" -c Release $W --no-build -nologo 2>&1 | grep -E "Passed!|Failed!|error" 
 done
 echo "== السيرفر"; (cd server && npm ci --silent && npx tsc --noEmit && npm test --silent 2>&1 | tail -3)

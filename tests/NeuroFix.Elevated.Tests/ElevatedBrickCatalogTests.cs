@@ -2,10 +2,10 @@ namespace NeuroFix.Elevated.Tests;
 
 public class ElevatedBrickCatalogTests
 {
-    private static readonly string[] ExpectedIds = ["perf.clean_system_temp", "perf.disable_startup_machine"];
+    private static readonly string[] ExpectedIds = ["perf.clean_system_temp", "perf.disable_startup_machine", "repair.clear_print_queue", "repair.restore_service_group", "repair.resync_time"];
 
     [Fact]
-    public void Production_catalog_has_only_admin_performance_bricks()
+    public void Production_catalog_has_only_admin_bricks_from_closed_lists()
     {
         var registry = new ElevatedBrickCatalog().CreateRegistry();
 

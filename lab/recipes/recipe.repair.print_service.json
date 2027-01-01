@@ -1,0 +1,64 @@
+{
+  "id": "recipe.repair.print_service",
+  "version": 1,
+  "problemIds": [
+    "repair.print_service_down"
+  ],
+  "titleAr": "إعادة تشغيل خدمة الطباعة",
+  "explanationAr": "خدمة «التخزين المؤقت للطباعة» (Print Spooler) متوقفة أو معطّلة، فلا تعمل الطباعة ولا إضافة الطابعات. تعيد هذه الوصفة الخدمة إلى التشغيل التلقائي وتشغّلها، كما توصي مايكروسوفت.",
+  "risksAr": "إن كانت الخدمة معطّلة عمداً بسياسة أمان في مؤسستك فلا تطبّق الوصفة. يمكن التراجع وإعادة الخدمة إلى حالتها السابقة.",
+  "preconditions": [
+    {
+      "evidenceKind": "service.group",
+      "where": [
+        {
+          "field": "group",
+          "op": "Eq",
+          "value": "print"
+        },
+        {
+          "field": "down",
+          "op": "Eq",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "repair.restore_service_group",
+      "args": {
+        "group": "print"
+      }
+    }
+  ],
+  "verify": {
+    "metric": "svc.print_down",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "auto",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "r1",
+        "ref": "Microsoft Support: Fix print spooler service not running errors",
+        "url": "https://support.microsoft.com/windows/fix-printer-spooler-errors-in-windows-bb0de80a-8c4a-4938-a36a-f89a859113f0"
+      },
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn: Print Spooler service not running",
+        "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/printing/print-spooler-service-not-running"
+      }
+    ],
+    "evidenceScore": null
+  }
+}

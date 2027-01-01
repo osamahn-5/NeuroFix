@@ -221,4 +221,41 @@
   <data name="Msg_recipe_metric_failed" xml:space="preserve"><value>The measurement could not be read before running, so nothing changed</value></data>
   <data name="Msg_recipe_executor_error" xml:space="preserve"><value>An error occurred while running</value></data>
   <data name="Msg_recipe_rollback_unavailable" xml:space="preserve"><value>Undoing needs administrator rights</value></data>
+  <data name="Cause_Repair_PrintServiceDown" xml:space="preserve"><value>The print service is stopped or disabled</value></data>
+  <data name="Cause_Repair_PrintQueueStuck" xml:space="preserve"><value>Print jobs are stuck in the queue</value></data>
+  <data name="Cause_Repair_AudioServiceDown" xml:space="preserve"><value>Audio services are stopped or disabled</value></data>
+  <data name="Cause_Repair_UpdateServicesDown" xml:space="preserve"><value>Windows Update services are disabled</value></data>
+  <data name="Cause_Repair_TimeServiceDown" xml:space="preserve"><value>The time service is disabled</value></data>
+  <data name="Cause_Repair_ClockOff" xml:space="preserve"><value>The device clock is off</value></data>
+  <data name="CauseAction_repair_print_service_down" xml:space="preserve"><value>Set the print service back to automatic and start it.</value></data>
+  <data name="CauseAction_repair_print_queue_stuck" xml:space="preserve"><value>Stop the print service, delete only the stuck job files, then start it again.</value></data>
+  <data name="CauseAction_repair_audio_service_down" xml:space="preserve"><value>Set both audio services back to automatic and start them.</value></data>
+  <data name="CauseAction_repair_update_services_down" xml:space="preserve"><value>Restore the update services to their default startup type.</value></data>
+  <data name="CauseAction_repair_time_service_down" xml:space="preserve"><value>Restore the time service to its default startup type.</value></data>
+  <data name="CauseAction_repair_clock_off" xml:space="preserve"><value>Request an immediate clock sync from the time server.</value></data>
+  <data name="CauseIfFixed_repair_print_service_down" xml:space="preserve"><value>We check afterwards that the service is really running, and restore it if nothing improved.</value></data>
+  <data name="CauseIfFixed_repair_print_queue_stuck" xml:space="preserve"><value>We count stuck jobs before and after and show the real difference.</value></data>
+  <data name="CauseIfFixed_repair_audio_service_down" xml:space="preserve"><value>We check afterwards that both services are really running, and restore them if nothing improved.</value></data>
+  <data name="CauseIfFixed_repair_update_services_down" xml:space="preserve"><value>We check the services afterwards, and restore them if nothing improved.</value></data>
+  <data name="CauseIfFixed_repair_time_service_down" xml:space="preserve"><value>We check the service afterwards, and restore it if nothing improved.</value></data>
+  <data name="CauseIfFixed_repair_clock_off" xml:space="preserve"><value>We measure the clock offset from the time server before and after the sync and show the result.</value></data>
+  <data name="Step_RestorePrint" xml:space="preserve"><value>Restore the print service</value></data>
+  <data name="Step_RestoreAudio" xml:space="preserve"><value>Restore audio services</value></data>
+  <data name="Step_RestoreUpdate" xml:space="preserve"><value>Restore Windows Update services</value></data>
+  <data name="Step_RestoreTime" xml:space="preserve"><value>Restore the time service</value></data>
+  <data name="Step_ClearPrintQueue" xml:space="preserve"><value>Clear stuck print jobs</value></data>
+  <data name="Step_ResyncTime" xml:space="preserve"><value>Sync the device clock</value></data>
+  <data name="StepDetail_RestoreServices" xml:space="preserve"><value>Restores the listed Windows services to their defaults. Requires administrator rights. Can be undone.</value></data>
+  <data name="StepDetail_ClearPrintQueue" xml:space="preserve"><value>Deletes only stuck job files; they cannot be recovered. Requires administrator rights.</value></data>
+  <data name="StepDetail_ResyncTime" xml:space="preserve"><value>Requests a sync from the time server. Requires internet and administrator rights.</value></data>
+  <data name="Msg_fix_repair_services_restored" xml:space="preserve"><value>Services restored to their defaults</value></data>
+  <data name="Msg_fix_repair_services_reverted" xml:space="preserve"><value>Services returned to their previous state</value></data>
+  <data name="Msg_fix_repair_not_applicable" xml:space="preserve"><value>These services are not present on this device</value></data>
+  <data name="Msg_fix_repair_access_denied" xml:space="preserve"><value>Windows denied access to the service</value></data>
+  <data name="Msg_fix_repair_dependent_services" xml:space="preserve"><value>The service could not be stopped because other services depend on it</value></data>
+  <data name="Msg_fix_repair_service_timeout" xml:space="preserve"><value>The service did not respond in time</value></data>
+  <data name="Msg_fix_repair_print_queue_cleared" xml:space="preserve"><value>Stuck print jobs cleared</value></data>
+  <data name="Msg_fix_repair_time_resynced" xml:space="preserve"><value>Clock synced</value></data>
+  <data name="Msg_fix_repair_time_service_disabled" xml:space="preserve"><value>The time service is disabled; enable it first</value></data>
+  <data name="Msg_fix_repair_time_resync_failed" xml:space="preserve"><value>Clock sync failed; check your internet connection</value></data>
 </root>

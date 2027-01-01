@@ -1,0 +1,57 @@
+{
+  "id": "recipe.repair.clock_resync",
+  "version": 1,
+  "problemIds": [
+    "repair.clock_off"
+  ],
+  "titleAr": "مزامنة ساعة الجهاز",
+  "explanationAr": "ساعة الجهاز تختلف عن خادم الوقت بأكثر من دقيقتين (مقاس فعلياً). تشغّل هذه الوصفة خدمة الوقت إن لزم، ثم تطلب مزامنة فورية بالأداة الرسمية w32tm.",
+  "risksAr": "تحتاج اتصالاً بالإنترنت. لا تراجع عن المزامنة لأنها تصحّح الوقت فقط.",
+  "preconditions": [
+    {
+      "evidenceKind": "time.offset",
+      "where": [
+        {
+          "field": "known",
+          "op": "Eq",
+          "value": "true"
+        },
+        {
+          "field": "offsetSeconds",
+          "op": "Gte",
+          "value": "120"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "repair.resync_time",
+      "args": {}
+    }
+  ],
+  "verify": {
+    "metric": "time.offset_s",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "none",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn: Windows Time service tools and settings — w32tm /resync",
+        "url": "https://learn.microsoft.com/en-us/windows-server/networking/windows-time-service/windows-time-service-tools-and-settings"
+      }
+    ],
+    "evidenceScore": null
+  }
+}

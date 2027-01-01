@@ -11,10 +11,25 @@
       "impact": "High",
       "minScore": 0.9,
       "conditions": [
-        { "evidenceKind": "disk.volume", "field": "usedPercent", "op": "Gte", "value": "90", "weight": 0.7 },
-        { "evidenceKind": "disk.volume", "field": "isSystem", "op": "Eq", "value": "true", "weight": 0.3 }
+        {
+          "evidenceKind": "disk.volume",
+          "field": "usedPercent",
+          "op": "Gte",
+          "value": "90",
+          "weight": 0.7
+        },
+        {
+          "evidenceKind": "disk.volume",
+          "field": "isSystem",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.3
+        }
       ],
-      "suggestedBrickIds": [ "perf.clean_temp", "perf.clean_system_temp" ]
+      "suggestedBrickIds": [
+        "perf.clean_temp",
+        "perf.clean_system_temp"
+      ]
     },
     {
       "id": "perf.startup_heavy",
@@ -23,9 +38,17 @@
       "impact": "Medium",
       "minScore": 0.6,
       "conditions": [
-        { "evidenceKind": "startup.items", "field": "nonEssentialCount", "op": "Gte", "value": "3", "weight": 1.0 }
+        {
+          "evidenceKind": "startup.items",
+          "field": "nonEssentialCount",
+          "op": "Gte",
+          "value": "3",
+          "weight": 1.0
+        }
       ],
-      "suggestedBrickIds": [ "perf.disable_startup" ]
+      "suggestedBrickIds": [
+        "perf.disable_startup"
+      ]
     },
     {
       "id": "perf.power_saver",
@@ -34,9 +57,17 @@
       "impact": "Medium",
       "minScore": 0.6,
       "conditions": [
-        { "evidenceKind": "power.plan", "field": "scheme", "op": "Eq", "value": "PowerSaver", "weight": 1.0 }
+        {
+          "evidenceKind": "power.plan",
+          "field": "scheme",
+          "op": "Eq",
+          "value": "PowerSaver",
+          "weight": 1.0
+        }
       ],
-      "suggestedBrickIds": [ "perf.set_power_plan" ]
+      "suggestedBrickIds": [
+        "perf.set_power_plan"
+      ]
     },
     {
       "id": "perf.memory_pressure",
@@ -45,7 +76,13 @@
       "impact": "High",
       "minScore": 0.6,
       "conditions": [
-        { "evidenceKind": "perf.memory", "field": "usedPercent", "op": "Gte", "value": "85", "weight": 1.0 }
+        {
+          "evidenceKind": "perf.memory",
+          "field": "usedPercent",
+          "op": "Gte",
+          "value": "85",
+          "weight": 1.0
+        }
       ],
       "suggestedBrickIds": []
     },
@@ -56,9 +93,173 @@
       "impact": "Low",
       "minScore": 0.6,
       "conditions": [
-        { "evidenceKind": "temp.size", "field": "bytes", "op": "Gte", "value": "1073741824", "weight": 1.0 }
+        {
+          "evidenceKind": "temp.size",
+          "field": "bytes",
+          "op": "Gte",
+          "value": "1073741824",
+          "weight": 1.0
+        }
       ],
-      "suggestedBrickIds": [ "perf.clean_temp" ]
+      "suggestedBrickIds": [
+        "perf.clean_temp"
+      ]
+    },
+    {
+      "id": "repair.print_service_down",
+      "section": "Hardware",
+      "titleKey": "Cause_Repair_PrintServiceDown",
+      "impact": "High",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "service.group",
+          "field": "group",
+          "op": "Eq",
+          "value": "print",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "service.group",
+          "field": "down",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": [
+        "repair.restore_service_group"
+      ]
+    },
+    {
+      "id": "repair.print_queue_stuck",
+      "section": "Hardware",
+      "titleKey": "Cause_Repair_PrintQueueStuck",
+      "impact": "Medium",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "print.queue",
+          "field": "accessible",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "print.queue",
+          "field": "staleFiles",
+          "op": "Gte",
+          "value": "1",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": [
+        "repair.clear_print_queue"
+      ]
+    },
+    {
+      "id": "repair.audio_service_down",
+      "section": "Hardware",
+      "titleKey": "Cause_Repair_AudioServiceDown",
+      "impact": "High",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "service.group",
+          "field": "group",
+          "op": "Eq",
+          "value": "audio",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "service.group",
+          "field": "down",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": [
+        "repair.restore_service_group"
+      ]
+    },
+    {
+      "id": "repair.update_services_down",
+      "section": "Updates",
+      "titleKey": "Cause_Repair_UpdateServicesDown",
+      "impact": "High",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "service.group",
+          "field": "group",
+          "op": "Eq",
+          "value": "update",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "service.group",
+          "field": "down",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": [
+        "repair.restore_service_group"
+      ]
+    },
+    {
+      "id": "repair.time_service_down",
+      "section": "Network",
+      "titleKey": "Cause_Repair_TimeServiceDown",
+      "impact": "Medium",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "service.group",
+          "field": "group",
+          "op": "Eq",
+          "value": "time",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "service.group",
+          "field": "down",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": [
+        "repair.restore_service_group"
+      ]
+    },
+    {
+      "id": "repair.clock_off",
+      "section": "Network",
+      "titleKey": "Cause_Repair_ClockOff",
+      "impact": "Medium",
+      "minScore": 0.95,
+      "conditions": [
+        {
+          "evidenceKind": "time.offset",
+          "field": "known",
+          "op": "Eq",
+          "value": "true",
+          "weight": 0.5
+        },
+        {
+          "evidenceKind": "time.offset",
+          "field": "offsetSeconds",
+          "op": "Gte",
+          "value": "120",
+          "weight": 0.5
+        }
+      ],
+      "suggestedBrickIds": [
+        "repair.resync_time"
+      ]
     }
   ],
   "recipes": [
@@ -403,6 +604,9 @@
       "status": "Active"
     }
   ],
-  "suspended": { "brickIds": [], "recipeIds": [] },
+  "suspended": {
+    "brickIds": [],
+    "recipeIds": []
+  },
   "notes": "الحزمة المضمّنة في التطبيق: قواعد قسم الأداء ووصفاته الخمس من المرحلة الأولى (منشورة)."
 }

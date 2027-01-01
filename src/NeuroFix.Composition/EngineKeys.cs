@@ -2,6 +2,7 @@ using NeuroFix.Core.Execution;
 using NeuroFix.Core.Fixes;
 using NeuroFix.Core.Recipes;
 using NeuroFix.Sections.Performance.Fixes;
+using NeuroFix.Sections.Repair.Fixes;
 
 namespace NeuroFix.Composition;
 
@@ -46,6 +47,15 @@ public static class EngineKeys
     public const string StepDetailClean = "StepDetail_Clean";
     public const string StepDetailStartup = "StepDetail_DisableStartup";
     public const string StepDetailPower = "StepDetail_Power";
+    public const string StepRestorePrint = "Step_RestorePrint";
+    public const string StepRestoreAudio = "Step_RestoreAudio";
+    public const string StepRestoreUpdate = "Step_RestoreUpdate";
+    public const string StepRestoreTime = "Step_RestoreTime";
+    public const string StepClearPrintQueue = "Step_ClearPrintQueue";
+    public const string StepResyncTime = "Step_ResyncTime";
+    public const string StepDetailRestoreServices = "StepDetail_RestoreServices";
+    public const string StepDetailClearPrintQueue = "StepDetail_ClearPrintQueue";
+    public const string StepDetailResyncTime = "StepDetail_ResyncTime";
 
     public const string ResultOk = "Result_Engine_Ok";
     public const string ResultPartial = "Result_Engine_Partial";
@@ -134,6 +144,7 @@ public static class EngineKeys
         "elevated.too_large",
         "elevated.not_admin_step",
         "elevated.audit_unavailable",
+        .. RepairFixKeys.All,
     ];
 
     /// <summary>معرّفات قواعد الأداء التي لها نص «الإجراء» و«إن أصلحناه».</summary>
@@ -144,6 +155,12 @@ public static class EngineKeys
         "perf.power_saver",
         "perf.memory_pressure",
         "perf.temp_large",
+        "repair.print_service_down",
+        "repair.print_queue_stuck",
+        "repair.audio_service_down",
+        "repair.update_services_down",
+        "repair.time_service_down",
+        "repair.clock_off",
     ];
 
     /// <summary>القواعد التي لا يوجد لها إصلاح تلقائي (فلا نص «إن أصلحناه»).</summary>

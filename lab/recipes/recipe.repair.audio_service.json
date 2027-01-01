@@ -1,0 +1,59 @@
+{
+  "id": "recipe.repair.audio_service",
+  "version": 1,
+  "problemIds": [
+    "repair.audio_service_down"
+  ],
+  "titleAr": "إعادة تشغيل خدمات الصوت",
+  "explanationAr": "خدمة «صوت ويندوز» أو «منشئ نقاط نهاية الصوت» متوقفة أو معطّلة، فلا يخرج صوت. تعيد هذه الوصفة الخدمتين إلى التشغيل التلقائي وتشغّلهما.",
+  "risksAr": "لا تصلح هذه الوصفة مشاكل التعريفات أو السماعات. يمكن التراجع وإعادة الخدمتين إلى حالتهما السابقة.",
+  "preconditions": [
+    {
+      "evidenceKind": "service.group",
+      "where": [
+        {
+          "field": "group",
+          "op": "Eq",
+          "value": "audio"
+        },
+        {
+          "field": "down",
+          "op": "Eq",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "repair.restore_service_group",
+      "args": {
+        "group": "audio"
+      }
+    }
+  ],
+  "verify": {
+    "metric": "svc.audio_down",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "auto",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "r1",
+        "ref": "Microsoft Support: Fix audio stops working after a Windows update — restart Windows audio services",
+        "url": "https://support.microsoft.com/topic/b0dadfe1-051e-4e3f-a971-486ab4f7e6d6"
+      }
+    ],
+    "evidenceScore": null
+  }
+}

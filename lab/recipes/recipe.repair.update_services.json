@@ -1,0 +1,64 @@
+{
+  "id": "recipe.repair.update_services",
+  "version": 1,
+  "problemIds": [
+    "repair.update_services_down"
+  ],
+  "titleAr": "إعادة تفعيل خدمات التحديث",
+  "explanationAr": "خدمة «تحديث ويندوز» أو «النقل الذكي في الخلفية» (BITS) أو «خدمات التشفير» معطّلة، فتفشل التحديثات. تعيد هذه الوصفة الخدمات المعطّلة إلى نوع تشغيلها الافتراضي، وتشغّل «خدمات التشفير» لأنها تعمل تلقائياً.",
+  "risksAr": "إن كانت التحديثات معطّلة عمداً بسياسة مؤسستك فلا تطبّق الوصفة. يمكن التراجع وإعادة الخدمات إلى حالتها السابقة.",
+  "preconditions": [
+    {
+      "evidenceKind": "service.group",
+      "where": [
+        {
+          "field": "group",
+          "op": "Eq",
+          "value": "update"
+        },
+        {
+          "field": "down",
+          "op": "Eq",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "brickId": "repair.restore_service_group",
+      "args": {
+        "group": "update"
+      }
+    }
+  ],
+  "verify": {
+    "metric": "svc.update_down",
+    "direction": "LowerIsBetter",
+    "threshold": 0.1
+  },
+  "rollbackPolicy": "auto",
+  "applicability": {
+    "minWindowsBuild": 19045,
+    "maxWindowsBuild": null,
+    "arch": [
+      "x64"
+    ],
+    "excludeBuilds": []
+  },
+  "provenance": {
+    "sources": [
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn: Windows Update - additional resources",
+        "url": "https://learn.microsoft.com/en-us/windows/deployment/update/windows-update-resources"
+      },
+      {
+        "kind": "r1",
+        "ref": "Microsoft Learn: BITS startup type (should not be Disabled)",
+        "url": "https://learn.microsoft.com/en-us/windows/win32/bits/bits-startup-type"
+      }
+    ],
+    "evidenceScore": null
+  }
+}
