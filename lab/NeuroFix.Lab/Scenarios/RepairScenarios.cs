@@ -209,12 +209,19 @@ public sealed partial class ClockOffScenario : ILabScenario
     private readonly ServiceControl _services = new();
     private ServiceSnapshot? _originalService;
     private bool _clockChanged;
+    private bool _hyperVWasRunning;
 
     public string RecipeId => "recipe.repair.clock_resync";
 
     public async Task InjectAsync(CancellationToken ct)
     {
         _originalService = _services.Query(TimeService) ?? throw new InvalidOperationException("lab.inject_unsupported");
+        _hyperVWasRunning = HyperVTimeSync.IsRunning();
+        if (_hyperVWasRunning && !HyperVTimeSync.Stop())
+        {
+            throw new InvalidOperationException("lab.inject_unsupported");
+        }
+
         if (await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false) is null
             || _services.StopService(TimeService, TimeSpan.FromSeconds(60)) != ServiceOpResult.Ok)
         {
@@ -228,16 +235,10 @@ public sealed partial class ClockOffScenario : ILabScenario
 
         _clockChanged = true;
 
-        // الخلل يجب أن يثبت (لا مصحّح آخر يعيد الساعة). تشخيص مؤقت: نطبع الفرق وحالة خدمة الوقت كل ثانيتين.
-        TimeSpan? offset = null;
-        for (var i = 0; i < 8; i++)
-        {
-            await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
-            offset = await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false);
-            Console.WriteLine("lab-diag clock: t=" + ((i + 1) * 2) + "s offset=" + (offset?.TotalSeconds.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) ?? "?")
-                + " w32time=" + (_services.Query(TimeService)?.State.ToString() ?? "?"));
-        }
-
+        // الخلل يجب أن يثبت: على أجهزة Azure تصحّح خدمة مزامنة وقت Hyper-V الساعة خلال ثوانٍ حتى مع إيقاف
+        // خدمة الوقت (ثبت بالتشخيص في المختبر)، لذلك تُوقف أيضاً أثناء السيناريو وتُعاد في التنظيف.
+        await Task.Delay(TimeSpan.FromSeconds(6), ct).ConfigureAwait(false);
+        var offset = await _sntp.TryGetOffsetAsync(ct).ConfigureAwait(false);
         if (offset is null || offset.Value.TotalSeconds < 300)
         {
             throw new InvalidOperationException("lab.inject_unsupported");
@@ -282,6 +283,11 @@ public sealed partial class ClockOffScenario : ILabScenario
             }
         }
 
+        if (_hyperVWasRunning)
+        {
+            ok &= HyperVTimeSync.Start();
+        }
+
         if (!ok)
         {
             throw new InvalidOperationException("lab.cleanup_failed");
@@ -319,5 +325,134 @@ public sealed partial class ClockOffScenario : ILabScenario
         public ushort Minute;
         public ushort Second;
         public ushort Milliseconds;
+    }
+}
+
+/// <summary>
+/// خاص بالمختبر: إيقاف خدمة مزامنة وقت Hyper-V الثابتة الاسم (vmictimesync) وتشغيلها على جهاز GitHub المؤقت.
+/// ليست لبنة ولا تُشحن مع التطبيق؛ خارج قائمة الخدمات المغلقة عمداً.
+/// </summary>
+internal static partial class HyperVTimeSync
+{
+    private const string Name = "vmictimesync";
+    private const uint ScManagerConnect = 0x0001;
+    private const uint ServiceQueryStatus = 0x0004;
+    private const uint ServiceStart = 0x0010;
+    private const uint ServiceStop = 0x0020;
+    private const uint ControlStop = 0x00000001;
+    private const uint StateStopped = 1;
+    private const uint StateRunning = 4;
+
+    public static bool IsRunning() => State() == StateRunning;
+
+    public static bool Stop() => With(ServiceStop | ServiceQueryStatus, svc =>
+    {
+        var status = new ServiceStatus();
+        _ = ControlService(svc, ControlStop, ref status);
+        return WaitFor(svc, StateStopped);
+    });
+
+    public static bool Start() => With(ServiceStart | ServiceQueryStatus, svc =>
+    {
+        _ = StartServiceW(svc, 0, IntPtr.Zero);
+        return WaitFor(svc, StateRunning);
+    });
+
+    private static uint State()
+    {
+        uint state = 0;
+        _ = With(ServiceQueryStatus, svc =>
+        {
+            var status = new ServiceStatus();
+            if (QueryServiceStatus(svc, ref status))
+            {
+                state = status.CurrentState;
+            }
+
+            return true;
+        });
+        return state;
+    }
+
+    private static bool WaitFor(IntPtr svc, uint target)
+    {
+        var started = Environment.TickCount64;
+        while (Environment.TickCount64 - started < 30_000)
+        {
+            var status = new ServiceStatus();
+            if (QueryServiceStatus(svc, ref status) && status.CurrentState == target)
+            {
+                return true;
+            }
+
+            Thread.Sleep(250);
+        }
+
+        return false;
+    }
+
+    private static bool With(uint access, Func<IntPtr, bool> action)
+    {
+        var scm = OpenSCManagerW(null, null, ScManagerConnect);
+        if (scm == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        try
+        {
+            var svc = OpenServiceW(scm, Name, access);
+            if (svc == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            try
+            {
+                return action(svc);
+            }
+            finally
+            {
+                _ = CloseServiceHandle(svc);
+            }
+        }
+        finally
+        {
+            _ = CloseServiceHandle(scm);
+        }
+    }
+
+    [LibraryImport("advapi32.dll", EntryPoint = "OpenSCManagerW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr OpenSCManagerW(string? machine, string? database, uint access);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "OpenServiceW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr OpenServiceW(IntPtr scm, string name, uint access);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseServiceHandle(IntPtr handle);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ControlService(IntPtr svc, uint control, ref ServiceStatus status);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryServiceStatus(IntPtr svc, ref ServiceStatus status);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "StartServiceW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool StartServiceW(IntPtr svc, uint argc, IntPtr argv);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ServiceStatus
+    {
+        public uint ServiceType;
+        public uint CurrentState;
+        public uint ControlsAccepted;
+        public uint Win32ExitCode;
+        public uint ServiceSpecificExitCode;
+        public uint CheckPoint;
+        public uint WaitHint;
     }
 }
