@@ -263,8 +263,7 @@
   <data name="CauseAction_repair_installer_service_down" xml:space="preserve"><value>Open Services (services.msc), select Windows Installer and set the startup type to Manual. Windows prevents programs from changing this service automatically, so the app does not do it itself. If the change is denied, ask the device administrator.</value></data>
   <data name="CauseAction_repair_bluetooth_service_down" xml:space="preserve"><value>Open Services (services.msc), select Bluetooth Support Service, set the startup type to Manual and click Start. If the problem persists, update the Bluetooth driver from the manufacturer's website.</value></data>
   <data name="Cause_Repair_UpdateFailing" xml:space="preserve"><value>Windows Update keeps failing</value></data>
-  <data name="CauseAction_repair_update_failing" xml:space="preserve"><value>Reset Windows Update components as Microsoft recommends: stop the services, rename the update folders, then restart them.</value></data>
-  <data name="CauseIfFixed_repair_update_failing" xml:space="preserve"><value>We run a real update scan before and after and show the result, and we can put both folders back.</value></data>
+  <data name="CauseAction_repair_update_failing" xml:space="preserve"><value>Run the Windows Update troubleshooter from Settings, then restart the PC. If it keeps failing, an automatic reset of update components is coming once it passes lab testing.</value></data>
   <data name="Step_ResetUpdate" xml:space="preserve"><value>Reset Windows Update components</value></data>
   <data name="StepDetail_ResetUpdate" xml:space="preserve"><value>Sensitive: stops the update services and renames the update folders (does not delete them). Requires administrator rights. Can be undone.</value></data>
   <data name="Msg_fix_repair_update_reset" xml:space="preserve"><value>Windows Update components reset</value></data>

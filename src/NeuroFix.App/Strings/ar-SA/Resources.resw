@@ -263,8 +263,7 @@
   <data name="CauseAction_repair_installer_service_down" xml:space="preserve"><value>افتح «الخدمات» (services.msc)، ثم «مثبّت ويندوز» (Windows Installer)، واجعل نوع التشغيل «يدوي». ويندوز يمنع البرامج من تغيير هذه الخدمة تلقائياً، لذلك لا ينفّذ التطبيق هذا بنفسه. إن رُفض التغيير فاطلب المساعدة من مسؤول الجهاز.</value></data>
   <data name="CauseAction_repair_bluetooth_service_down" xml:space="preserve"><value>افتح «الخدمات» (services.msc)، ثم «خدمة دعم البلوتوث»، واجعل نوع التشغيل «يدوي» ثم «بدء». إن استمرت المشكلة فحدّث تعريف البلوتوث من موقع الشركة المصنّعة.</value></data>
   <data name="Cause_Repair_UpdateFailing" xml:space="preserve"><value>تحديث ويندوز يفشل باستمرار</value></data>
-  <data name="CauseAction_repair_update_failing" xml:space="preserve"><value>إعادة ضبط مكوّنات التحديث كما توصي مايكروسوفت: إيقاف الخدمات وإعادة تسمية مجلدي التحديث ثم إعادة تشغيلها.</value></data>
-  <data name="CauseIfFixed_repair_update_failing" xml:space="preserve"><value>نجري بحثاً فعلياً عن التحديثات قبل الإصلاح وبعده ونعرض النتيجة، ونستطيع إعادة المجلدين كما كانا.</value></data>
+  <data name="CauseAction_repair_update_failing" xml:space="preserve"><value>شغّل «مستكشف أخطاء Windows Update ومصلحها» من الإعدادات ثم أعد تشغيل الجهاز. إن استمر الفشل فإعادة ضبط مكوّنات التحديث إصلاح آلي قادم بعد اختباره في المختبر.</value></data>
   <data name="Step_ResetUpdate" xml:space="preserve"><value>إعادة ضبط مكوّنات تحديث ويندوز</value></data>
   <data name="StepDetail_ResetUpdate" xml:space="preserve"><value>حساس: يوقف خدمات التحديث ويعيد تسمية مجلدي التحديث (لا يحذفهما). يحتاج صلاحيات المدير. يمكن التراجع.</value></data>
   <data name="Msg_fix_repair_update_reset" xml:space="preserve"><value>أُعيد ضبط مكوّنات التحديث</value></data>

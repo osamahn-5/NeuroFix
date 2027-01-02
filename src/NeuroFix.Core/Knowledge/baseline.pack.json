@@ -331,9 +331,7 @@
           "weight": 0.5
         }
       ],
-      "suggestedBrickIds": [
-        "repair.reset_update_components"
-      ]
+      "suggestedBrickIds": []
     }
   ],
   "recipes": [

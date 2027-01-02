@@ -169,7 +169,7 @@ public static class EngineKeys
     ];
 
     /// <summary>القواعد التي لا يوجد لها إصلاح تلقائي (فلا نص «إن أصلحناه»).</summary>
-    public static IReadOnlyList<string> RulesWithoutFix { get; } = ["perf.memory_pressure", "repair.bluetooth_service_down", "repair.installer_service_down"];
+    public static IReadOnlyList<string> RulesWithoutFix { get; } = ["perf.memory_pressure", "repair.bluetooth_service_down", "repair.installer_service_down", "repair.update_failing"];
 
     public static string CauseActionKey(string ruleId)
     {
