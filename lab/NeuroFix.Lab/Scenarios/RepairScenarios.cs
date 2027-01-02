@@ -591,6 +591,11 @@ public sealed class UpdateComponentsScenario : ILabScenario
             Console.WriteLine("lab-diag update: log error " + ex.Message.Length);
         }
 
+        // تشخيص مؤقت: ما يراه الفحص العميق نفسه.
+        var deep = new RepairScanner().ScanAsync(Core.Contracts.ScanDepth.Deep, ct).GetAwaiter().GetResult();
+        Console.WriteLine("lab-diag update: deep=" + string.Join(" | ", deep.Where(e => e.Kind == Sections.Repair.Updates.UpdateHealth.EvidenceKind)
+            .Select(e => e.Id + " " + string.Join(",", e.Data.Select(kv => kv.Key + "=" + kv.Value)))));
+
         if (failures < 1)
         {
             throw new InvalidOperationException("lab.inject_unsupported");

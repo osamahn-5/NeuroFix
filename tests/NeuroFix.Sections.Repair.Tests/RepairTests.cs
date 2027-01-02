@@ -535,3 +535,22 @@ public sealed class MetricTests
         Assert.Equal(RepairMetricKeys.TimeServiceDown, RepairMetricKeys.ServiceDownKey(RepairServices.Time));
     }
 }
+
+internal sealed class ThrowingCollector : IRepairCollector
+{
+    public bool DeepOnly => false;
+
+    public Task<IReadOnlyList<Evidence>> CollectAsync(CancellationToken ct) => throw new InvalidOperationException("boom");
+}
+
+public sealed class RepairScannerIsolationTests
+{
+    [Fact]
+    public async Task A_failing_collector_does_not_drop_the_others()
+    {
+        var scanner = new RepairScanner([new ThrowingCollector(), new TimeOffsetScanner(new FakeSntp(TimeSpan.Zero), TimeProvider.System)]);
+        var evidence = await scanner.ScanAsync(ScanDepth.Deep, CancellationToken.None);
+        Assert.Single(evidence);
+        Assert.Equal(1, scanner.LastFailedCount);
+    }
+}

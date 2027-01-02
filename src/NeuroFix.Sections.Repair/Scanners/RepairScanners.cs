@@ -263,8 +263,36 @@ public sealed class RepairScanner : IScanner
 
     public async Task<IReadOnlyList<Evidence>> ScanAsync(ScanDepth depth, CancellationToken ct)
     {
+        // كل جامع معزول: فشل واحد (سجل أحداث متعذّر، بحث تحديث منهار) لا يُسقط أدلة القسم كلها.
+        // والجامعات البطيئة (بحث التحديث، خادم الوقت) تعمل بالتوازي.
+        LastFailedCount = 0;
+        _failed = 0;
         var active = _collectors.Where(c => depth == ScanDepth.Deep || !c.DeepOnly);
-        var results = await Task.WhenAll(active.Select(c => c.CollectAsync(ct))).ConfigureAwait(false);
+        var results = await Task.WhenAll(active.Select(c => Task.Run(() => SafeCollectAsync(c, ct), ct))).ConfigureAwait(false);
         return results.SelectMany(r => r).ToList();
+    }
+
+    private int _failed;
+
+    public int LastFailedCount { get; private set; }
+
+    private async Task<IReadOnlyList<Evidence>> SafeCollectAsync(IRepairCollector collector, CancellationToken ct)
+    {
+        try
+        {
+            return await collector.CollectAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // بيانات الجهاز غير موثوقة: أي خطأ في جامع = لا أدلة منه فقط.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            Interlocked.Increment(ref _failed);
+            LastFailedCount = _failed;
+            return [];
+        }
     }
 }
